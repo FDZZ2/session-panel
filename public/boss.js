@@ -62,6 +62,10 @@ const Boss = (() => {
   let inputEl = null;
   let sendBtn = null;
   let charCanvas = null;
+  let charBtn = null;
+  let team = null; // the chats at work, for the hidden game
+  let greets = 0;
+  let lastGreet = 0;
   let peekEl = null;
   let peekCanvas = null;
 
@@ -288,7 +292,8 @@ const Boss = (() => {
     if (statusEl) statusEl.hidden = isSetup;
     if (setupEl) setupEl.hidden = !isSetup;
     if (bodyEl) bodyEl.hidden = isSetup;
-    if (footerEl) footerEl.hidden = isSetup || forbidden;
+    if (isSetup) Game.close();
+    if (footerEl) footerEl.hidden = isSetup || forbidden || Game.isOpen();
     if (isSetup) {
       if (noticeEl) noticeEl.hidden = true;
       if (waitingEl) waitingEl.hidden = true;
@@ -339,7 +344,7 @@ const Boss = (() => {
   }
 
   function showPeek() {
-    if (mode !== 'chat' || forbidden || !peekEl || !listEl) return false;
+    if (mode !== 'chat' || forbidden || Game.isOpen() || !peekEl || !listEl) return false;
     peekEl.hidden = false;
     const side = (Math.random() < 0.5 ? ['left', 'right'] : ['right', 'left']).find(cornerFree);
     if (!side) {
@@ -765,6 +770,7 @@ const Boss = (() => {
 
   function showForbidden() {
     forbidden = true;
+    Game.close();
     stopPolling();
     syncAnimation();
     noticeEl.hidden = true;
@@ -801,7 +807,7 @@ const Boss = (() => {
 
       forbidden = false;
       forbiddenEl.hidden = true;
-      footerEl.hidden = false;
+      footerEl.hidden = Game.isOpen();
       noticeEl.hidden = true;
       if (typeof data.wakes === 'boolean') wakes = data.wakes;
       if ('open' in data) openUrl = data.open || null;
@@ -936,6 +942,35 @@ const Boss = (() => {
     }
   }
 
+  /* Five quick taps on the character open the hidden game, on top of the messages. */
+  function greet() {
+    if (forbidden || mode !== 'chat' || Game.isOpen()) return;
+    if (!mqReduced.matches) charCanvas.animate([{ transform: 'none' }, { transform: 'translateY(-5px)' }, { transform: 'none' }], { duration: 200, easing: 'ease-out' });
+    const t = performance.now();
+    greets = t - lastGreet < 1200 ? greets + 1 : 1;
+    lastGreet = t;
+    if (greets < 5) return;
+    greets = 0;
+    hidePeek();
+    footerEl.hidden = true;
+    listEl.inert = true;
+    newBtn.inert = true;
+    Game.open({
+      container: bodyEl,
+      boss: currentLook,
+      team: team ? team() : [],
+      onClose() {
+        listEl.inert = false;
+        newBtn.inert = false;
+        footerEl.hidden = forbidden || mode !== 'chat';
+        if (isOpen()) {
+          adjustInputHeight();
+          charBtn.focus();
+        }
+      },
+    });
+  }
+
   function open() {
     if (!dialog || dialog.open || mode === 'none') return;
     forbidden = false;
@@ -978,6 +1013,7 @@ const Boss = (() => {
   }
 
   function handleClose() {
+    Game.close();
     stopPolling();
     syncAnimation();
     dialog.style.height = '';
@@ -1031,6 +1067,11 @@ const Boss = (() => {
     charCanvas.height = 40;
     charCanvas.setAttribute('aria-hidden', 'true');
     paintCharacter(charCanvas, ROBOT_LOOK, 'done', 2, true);
+    charBtn = el('button', 'boss-character-btn');
+    charBtn.type = 'button';
+    charBtn.setAttribute('aria-label', 'Say hello to the BOSS');
+    charBtn.addEventListener('click', greet);
+    charBtn.appendChild(charCanvas);
 
     const info = el('div', 'boss-header-info');
     titleEl = el('h2', 'boss-title', 'BOSS');
@@ -1049,7 +1090,7 @@ const Boss = (() => {
     openLinkEl.rel = 'noopener';
     openLinkWrap.appendChild(openLinkEl);
 
-    row.append(charCanvas, info, openLinkWrap, closeBtn);
+    row.append(charBtn, info, openLinkWrap, closeBtn);
     header.appendChild(row);
 
     // Setup view (when no BOSS is set yet)
@@ -1193,6 +1234,11 @@ const Boss = (() => {
     box.append(header, setupEl, noticeEl, wakeNoteEl, waitingEl, bodyEl, footerEl);
     dialog.appendChild(box);
 
+    dialog.addEventListener('cancel', (e) => {
+      if (!Game.isOpen()) return;
+      e.preventDefault(); // Escape leaves the game, not the chat
+      Game.close();
+    });
     dialog.addEventListener('close', handleClose);
     dialog.addEventListener('click', (e) => {
       if (e.target === dialog) close();
@@ -1267,6 +1313,7 @@ const Boss = (() => {
     const opts = options || {};
     buttonRef = opts.button || null;
     onSeen = typeof opts.onSeen === 'function' ? opts.onSeen : null;
+    team = typeof opts.team === 'function' ? opts.team : null;
     onResize = typeof opts.onResize === 'function' ? opts.onResize : null;
     initTalk();
 

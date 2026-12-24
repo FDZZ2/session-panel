@@ -132,8 +132,16 @@ function create(source, locate = find, start = run) {
 }
 const readers = SOURCES.map((s) => ({ id: s.id, read: create(s) }));
 
+// The demo has nobody's limits: these are invented, like its chats.
+function invented(now) {
+  const hour = 3600e3, one = (provider, hours, week) => ({ provider, state: 'ok', ts: now, windows: [{ name: '5 hours', used: hours, resetsAt: STARTED + 2 * hour }, { name: 'Week', used: week, resetsAt: STARTED + 75 * hour }] });
+  return [one('Claude', 34, 52), one('ChatGPT', 12, 41), one('Gemini', 88, 63)];
+}
+const STARTED = Date.now();
+
 // Only for the AIs the person connected with the installer, and never if they turned it off.
 function usage(now = Date.now()) {
+  if (process.env.PANEL_USAGE === 'demo') return invented(now);
   const { connected, usage: on } = load();
   if (process.env.PANEL_USAGE === '0' || on === false || !Array.isArray(connected)) return [];
   return readers.filter((r) => connected.includes(r.id)).flatMap((r) => r.read(now));

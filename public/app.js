@@ -366,7 +366,7 @@
     if (woke) animate();
   }
 
-  Boss.init({ button: $('open-boss'), onSeen: poll, onResize: layout });
+  Boss.init({ button: $('open-boss'), onSeen: poll, onResize: layout, team: () => inState('working').filter((c) => !c.boss) });
   retry.addEventListener('click', poll);
   document.addEventListener('visibilitychange', () => {
     clearTimeout(pollTimer);

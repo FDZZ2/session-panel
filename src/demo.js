@@ -61,7 +61,7 @@ function run() {
   scene(data, path.join(os.tmpdir(), 'demo-projects'));
   choose(data, 'claude', 'demo-boss');
   extras(data);
-  const child = spawn(process.execPath, [path.join(ROOT, 'bin', 'panel.js'), 'serve'], { stdio: 'inherit', env: { ...cleanEnv(), PANEL_DATA: data, PANEL_PORT: port, PANEL_USAGE: '0', PANEL_CLAUDE_HOME: path.join(data, 'claude') } });
+  const child = spawn(process.execPath, [path.join(ROOT, 'bin', 'panel.js'), 'serve'], { stdio: 'inherit', env: { ...cleanEnv(), PANEL_DATA: data, PANEL_PORT: port, PANEL_USAGE: 'demo', PANEL_CLAUDE_HOME: path.join(data, 'claude') } });
   console.log('Ctrl+C stops the demo and deletes its data.');
   process.on('SIGINT', () => child.kill());
   process.on('SIGTERM', () => child.kill());

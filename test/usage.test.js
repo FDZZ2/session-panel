@@ -39,3 +39,12 @@ test('it asks at most every 10 minutes, and stops for good if asking costs', () 
   assert.deepEqual(U.create(U.SOURCES[0], () => null)(now), [], 'no program, no bar');
 });
 test('nothing is asked for an AI that the person did not connect', () => assert.deepEqual(U.usage(), []));
+test('the demo shows invented limits of the three AIs, without asking any program', () => {
+  const { USAGE } = require('../src/paths.js'); // an earlier test leaves this file: it must not change
+  const saved = fs.readFileSync(USAGE, 'utf8');
+  process.env.PANEL_USAGE = 'demo';
+  const list = U.usage(); delete process.env.PANEL_USAGE;
+  assert.deepEqual(list.map((u) => u.provider), ['Claude', 'ChatGPT', 'Gemini']);
+  for (const u of list) for (const w of u.windows) assert.ok(w.used <= 100 && w.resetsAt > Date.now());
+  assert.equal(fs.readFileSync(USAGE, 'utf8'), saved);
+});
