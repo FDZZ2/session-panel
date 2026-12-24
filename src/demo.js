@@ -62,9 +62,17 @@ function run() {
   choose(data, 'claude', 'demo-boss');
   extras(data);
   const child = spawn(process.execPath, [path.join(ROOT, 'bin', 'panel.js'), 'serve'], { stdio: 'inherit', env: { ...cleanEnv(), PANEL_DATA: data, PANEL_PORT: port, PANEL_USAGE: 'demo', PANEL_CLAUDE_HOME: path.join(data, 'claude') } });
+  // Every 20 seconds the BOSS starts or finishes something, to see both of its movements.
+  const base = claude('boss', path.join(os.tmpdir(), 'demo-projects', 'front-desk'), 'Front desk'), record = path.join(data, 'claude', 'sessions', '1000.json');
+  let busy = false;
+  const turns = setInterval(() => {
+    busy = !busy;
+    try { fs.writeFileSync(record, JSON.stringify({ ...JSON.parse(fs.readFileSync(record, 'utf8')), status: busy ? 'busy' : 'idle', statusUpdatedAt: Date.now() })); } catch { return; }
+    for (const e of busy ? [turn, use('Agent')] : [stop('Everything is moving.')]) send(data, 'claude', { ...base, ...e });
+  }, 20e3);
   console.log('Ctrl+C stops the demo and deletes its data.');
   process.on('SIGINT', () => child.kill());
   process.on('SIGTERM', () => child.kill());
-  child.on('exit', () => { fs.rmSync(data, { recursive: true, force: true }); process.exit(0); });
+  child.on('exit', () => { clearInterval(turns); fs.rmSync(data, { recursive: true, force: true }); process.exit(0); });
 }
 module.exports = { run, send, scene, choose, extras, cleanEnv, SECRET };

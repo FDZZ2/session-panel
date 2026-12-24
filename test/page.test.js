@@ -74,8 +74,9 @@ test('everybody has a place at the office, and nobody is on top of another', () 
       const box = (o) => [o.x + 10 * o.z, o.y + 14 * o.z, o.x + 30 * o.z, o.y + 33 * o.z];
       out.forEach((a, i) => { const p = box(a); assert.ok(p[0] >= 0 && p[2] <= W && p[3] <= H, where); for (const b of out.slice(i + 1)) { const q = box(b); assert.ok(p[2] <= q[0] || q[2] <= p[0] || p[3] <= q[1] || q[3] <= p[1], `${where}: ${a.c.id} and ${b.c.id}`); } });
       assert.equal(out.filter((o) => o.c.state === 'waiting').length, Math.min(3, waiting), where);
-      assert.equal(out.filter((o) => o.room).length, Math.min(offices.length, working + 1), where);
-      if (working + 1 > offices.length && W > 260) assert.ok(out.some((o) => o.desk), `${where}: the ones without a room work at a desk`);
+      assert.equal(out.filter((o) => o.room).length, Math.min(offices.length, working), where);
+      assert.equal(out.filter((o) => o.chief && o.c.boss && !o.room).length, 1, `${where}: the BOSS sits at its own desk`);
+      if (working > offices.length && W > 260) assert.ok(out.some((o) => o.desk), `${where}: the ones without a room work at a desk`);
       assert.ok(out.every((o) => !o.desk || o.c.state === 'working'), where);
     }
 });

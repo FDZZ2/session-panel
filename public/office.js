@@ -27,7 +27,6 @@ const Office = (() => {
       waitRug: ['#9e6305', '#d48d0d', '#ffb524', '#ffd066', '#ffe4a3'],
       brass: ['#7a5518', '#b08228', '#d9aa40', '#f0d480'],
       lampCore: 'rgba(255,232,168,0.28)', lampMid: 'rgba(255,222,140,0.11)', lampRim: '#ffe8a8',
-      bossCream: '#f2e6cf', bossWain: '#7a5236', bossWainL: '#946747', bossWainD: '#5d3c25', bossFloor: '#966d4a', bossRug: '#3a6e6b',
       paper: '#faf5ec', paperS: '#dbd1be', screen: '#21333b',
       chart1: '#4aa0a3', chart2: '#d46f57', chart3: '#e0ac38',
       fridge: '#d8dfdd', fridgeL: '#f0f4f2', fridgeS: '#9ca8a6', water: '#91cde6', waterL: '#d2eef8', led: '#e05d3c', ledOk: '#4da866',
@@ -55,7 +54,6 @@ const Office = (() => {
       waitRug: ['#704504', '#a36a0b', '#d9951a', '#edb13d', '#fad06e'],
       brass: ['#4d3612', '#75541c', '#a3782a', '#cca04c'],
       lampCore: 'rgba(255,196,104,0.30)', lampMid: 'rgba(255,180,82,0.12)', lampRim: '#ffd88a',
-      bossCream: '#473c2f', bossWain: '#3a271b', bossWainL: '#4f3626', bossWainD: '#241810', bossFloor: '#3d2c20', bossRug: '#224746',
       paper: '#cfc7b6', paperS: '#9e9584', screen: '#14252d',
       chart1: '#4aa8ac', chart2: '#d96e54', chart3: '#e8b546',
       fridge: '#606d70', fridgeL: '#7e8c90', fridgeS: '#3d484b', water: '#3d7994', waterL: '#67a4bf', led: '#e05b3c', ledOk: '#4ba360',
@@ -107,10 +105,7 @@ const Office = (() => {
   function roomPalette(rm, dark) {
     const t = ROOM_THEMES[rm.type] || ROOM_THEMES.plain;
     let wall = t.wall, wain = t.wain, fl = t.floor, rug = t.rug;
-    if (rm.boss) {
-      const c = PAL[dark ? 'dark' : 'light'];
-      wall = c.bossCream; wain = c.bossWain; fl = c.bossFloor; rug = c.bossRug;
-    } else if (dark && !t.night) {
+    if (dark && !t.night) {
       wall = mulHex(wall, 0.34); wain = mulHex(wain, 0.32); fl = mulHex(fl, 0.32); rug = mulHex(rug, 0.42);
     }
     if (!rm.occupied) {
@@ -124,23 +119,21 @@ const Office = (() => {
   function plan(chats, W, H, foot) {
     const phone = W < 260, floor = ri(H * (phone ? 0.37 : 0.42)), base = ri(H - foot);
     const by = (s) => chats.filter((c) => c.state === s && !c.boss), waitList = chats.filter((c) => c.state === 'waiting');
-    const boss = chats.find((c) => c.boss), working = by('working');
-    const bossInRoom = boss && boss.state !== 'waiting', workers = bossInRoom ? [boss, ...working] : [...working];
+    const boss = chats.find((c) => c.boss), workers = by('working');
 
     const pad = phone ? 4 : 8, wallT = 3, availW = Math.max(60, W - pad * 2);
     const targetRooms = phone ? 2 : Math.max(2, Math.round(availW / 96)), maxRooms = Math.max(1, Math.floor((availW - wallT) / 56));
     const roomCount = Math.min(maxRooms, Math.max(targetRooms, Math.min(workers.length, maxRooms)));
     const innerTotal = availW - wallT * (roomCount + 1), baseW = Math.floor(innerTotal / roomCount);
-    const bossBonus = !phone && roomCount >= 2 && baseW >= 70 ? Math.min(14, Math.floor(baseW * 0.14)) : 0;
-    const restW = roomCount > 1 ? Math.floor((innerTotal - baseW - bossBonus) / (roomCount - 1)) : innerTotal;
+    const restW = roomCount > 1 ? Math.floor((innerTotal - baseW) / (roomCount - 1)) : innerTotal;
     const roomH = clamp(floor - 62, 54, 86), roomY = floor - roomH;
     const emptyTypes = ['library', 'plain', 'ledger', 'drafting', 'map', 'web'], rooms = [];
     for (let i = 0, rx = pad + wallT; i < roomCount; i++) {
-      const w = i === 0 && roomCount > 1 ? baseW + bossBonus : (i === roomCount - 1 ? pad + availW - wallT - rx : restW);
-      const c = i < workers.length ? workers[i] : null, isBoss = Boolean(c && c.boss) || (!c && i === 0 && bossInRoom);
+      const w = i === 0 && roomCount > 1 ? baseW : (i === roomCount - 1 ? pad + availW - wallT - rx : restW);
+      const c = i < workers.length ? workers[i] : null;
       const type = c && c.look && c.look.room ? c.look.room : (i === 0 ? 'clock' : emptyTypes[(i - 1) % emptyTypes.length]);
-      const plate = c && c.look && c.look.kind === 'project' && Gear.COLORS[c.look.color] ? Gear.COLORS[c.look.color].main : (c && c.boss ? '#2c4166' : null);
-      rooms.push({ i, x: rx, y: roomY, w: Math.max(40, w), h: roomH, occupied: Boolean(c), boss: isBoss, c, type, plate, doorRight: i % 2 === 0 });
+      const plate = c && c.look && c.look.kind === 'project' && Gear.COLORS[c.look.color] ? Gear.COLORS[c.look.color].main : null;
+      rooms.push({ i, x: rx, y: roomY, w: Math.max(40, w), h: roomH, occupied: Boolean(c), c, type, plate, doorRight: i % 2 === 0 });
       rx += w + wallT;
     }
 
@@ -162,7 +155,11 @@ const Office = (() => {
 
     const leftEdge = big ? Math.max(sofaX + sofaW + 16, from - 14) : Math.min(200, W - 120);
     const loungeRug = showSofa ? { x: Math.max(6, sofaX - 10), y: sofaY + 30, w: clamp(leftEdge - Math.max(6, sofaX - 10), sofaW + 12, phone ? W - 16 : 196), h: clamp(base - (sofaY + 30) - 10, 34, 52) } : null;
-    const table = loungeRug && !phone ? { x: ri(sofaX + sofaW / 2 - 22), y: sofaY + 35, w: 44, h: 14 } : null;
+    // The BOSS has no room: it sits at a big desk in the middle of the floor, where it can see everybody.
+    const chief = boss ? (loungeRug && !phone ? { x: ri(loungeRug.x + loungeRug.w / 2) - 20, y: Math.min(sofaY + 25, base - 48) } : { x: big ? 16 : ri(W / 2) - 20, y: big ? floor - 1 : floor + 40 }) : null;
+    const byChief = (x, y) => chief && Math.abs(x - chief.x) < 46 && Math.abs(y - chief.y) < 34;
+    if (chief && boss.state !== 'waiting') out.push({ c: boss, ...chief, z: 1, chief: true, tag: { x: chief.x + 20, y: chief.y + 35 } });
+    const table = loungeRug && !phone && !chief ? { x: ri(sofaX + sofaW / 2 - 22), y: sofaY + 35, w: 44, h: 14 } : null;
 
     // More people working than rooms: the others work at a desk on the floor, before those who only rest.
     const overflow = workers.slice(roomCount), atDesk = new Set(overflow);
@@ -181,12 +178,14 @@ const Office = (() => {
         if (rightCoffee && cx + 34 > rightCoffee.x && cy < rightCoffee.y + rightCoffee.h && cy + 36 > rightCoffee.y) continue;
         if (sofa && cx + 34 > sofa.x + 2 && cx + 6 < sofa.x + sofa.w - 2 && cy < sofa.y + sofa.h - 4 && cy + 20 > sofa.y) continue;
         if (table && cx + 32 > table.x && cx + 8 < table.x + table.w && cy + 36 > table.y && cy + 16 < table.y + table.h) continue;
+        if (byChief(cx, cy)) continue;
         if (anchors.some((a) => Math.abs(a.x - cx) < 34 && Math.abs(a.y - cy) < 22)) continue;
         anchors.push({ x: cx, y: cy });
       }
       for (let sx = 10; anchors.length < rest.length && sx < W - 44; sx += 40) if (!(waitBox && sx + 36 > waitBox.x && sx + 4 < waitBox.x + waitBox.w)) anchors.push({ x: sx, y: ri(clamp(fLow, floor + 10, base - 42)) });
     }
-    rest.forEach((c, i) => { if (anchors[i]) out.push({ c, x: ri(anchors[i].x), y: ri(anchors[i].y), z: 1, ...(atDesk.has(c) ? { desk: true } : {}), tag: { x: ri(anchors[i].x + 20), y: ri(anchors[i].y + 38) } }); });
+    const free = anchors.filter((a) => !byChief(a.x, a.y));
+    rest.forEach((c, i) => { if (free[i]) out.push({ c, x: ri(free[i].x), y: ri(free[i].y), z: 1, ...(atDesk.has(c) ? { desk: true } : {}), tag: { x: ri(free[i].x + 20), y: ri(free[i].y + 38) } }); });
 
     const rugEnd = big ? from + span * big + 6 : 0, rightGap = big ? W - rugEnd : 999;
     const coffeeCorner = !phone && rightGap >= 62 ? { x: W - (W >= 500 ? 96 : 64), y: floor + 10, w: W >= 500 ? 52 : 48, fridge: W >= 500, slim: false }
@@ -195,15 +194,15 @@ const Office = (() => {
     const windowBox = W >= 260 && winW >= 58 && winH >= 26 ? { x: winX, y: ri((roomY - winH) / 2) - 1, w: winW, h: winH } : null;
     const wallClock = W >= 420 && windowBox ? { x: windowBox.x + windowBox.w + 18, y: windowBox.y + ri(windowBox.h / 2) - 10 } : null;
     const rug = big ? { x: from - 6, y: waitY + 56, w: rugW, h: 18 } : null;
-    const planKey = [W, H, floor, base, big, from, span, roomCount, roomY, roomH, rooms.map((r) => `${r.w}${r.occupied ? 1 : 0}${r.type}${r.plate || ''}`).join(','), sofa ? `${sofa.x},${sofa.y},${sofa.w}` : 'n', coffeeCorner ? `${coffeeCorner.x},${coffeeCorner.w},${coffeeCorner.slim ? 1 : 0}` : 'n', windowBox ? `${windowBox.x},${windowBox.y},${windowBox.w},${windowBox.h}` : 'n'].join('|');
+    const planKey = [W, H, chief ? 1 : 0, floor, base, big, from, span, roomCount, roomY, roomH, rooms.map((r) => `${r.w}${r.occupied ? 1 : 0}${r.type}${r.plate || ''}`).join(','), sofa ? `${sofa.x},${sofa.y},${sofa.w}` : 'n', coffeeCorner ? `${coffeeCorner.x},${coffeeCorner.w},${coffeeCorner.slim ? 1 : 0}` : 'n', windowBox ? `${windowBox.x},${windowBox.y},${windowBox.w},${windowBox.h}` : 'n'].join('|');
     // With too many people for the space, the ones that would overlap stay only in the list of chats.
     const touch = (a, b) => a.x + 10 * a.z < b.x + 30 * b.z && b.x + 10 * b.z < a.x + 30 * a.z && a.y + 14 * a.z < b.y + 33 * b.z && b.y + 14 * b.z < a.y + 33 * a.z;
-    const fixed = (o) => o.room || o.z === 2, placed = out.filter(fixed);
+    const fixed = (o) => o.room || o.chief || o.z === 2, placed = out.filter(fixed);
     const loose = out.filter((x) => !fixed(x));
     for (const o of [...loose.filter((x) => x.desk), ...loose.filter((x) => x.sit), ...loose.filter((x) => !x.desk && !x.sit)]) {
       if (placed.some((x) => touch(x, o))) out.splice(out.indexOf(o), 1); else placed.push(o);
     }
-    return { floor, base, phone, out, span, from, wait: big, waitY, rug, rooms, roomY, roomH, sofa, loungeRug, table, coffeeCorner, windowBox, wallClock, planKey };
+    return { floor, base, phone, out, span, from, wait: big, waitY, rug, rooms, roomY, roomH, sofa, loungeRug, table, chief, coffeeCorner, windowBox, wallClock, planKey };
   }
 
   // ---------- Static Background Drawing ----------
@@ -328,26 +327,6 @@ const Office = (() => {
     const deskRight = (t === 'ledger' || t === 'library' || t === 'trophy' || t === 'map' || t === 'plain');
     const tallH = Math.min(50, Math.max(34, rm.h - 20));
 
-    if (rm.boss) {
-      // Calm wood wainscot: 4 or 5 wide rectangular panels with thin inner frames.
-      const wTop = fY - 28, nPan = rm.w >= 100 ? 5 : 4, pGap = 3, pW = Math.floor((rm.w - pGap * (nPan + 1)) / nPan);
-      rect(ctx, c.bossWain, rm.x, wTop, rm.w, 28);
-      rect(ctx, c.bossWainL, rm.x, wTop, rm.w, 2); rect(ctx, c.bossWainD, rm.x, wTop + 2, rm.w, 1);
-      for (let i = 0; i < nPan; i++) {
-        const px = rm.x + pGap + i * (pW + pGap);
-        box(ctx, c.bossWainD, c.bossWain, px, wTop + 5, pW, 19);
-        rect(ctx, c.bossWainL, px + 1, wTop + 6, pW - 2, 1);
-      }
-      // Framed certificate on cream upper wall + tall walnut bookshelf on right + big desk on left.
-      box(ctx, c.brass[1], c.paper, lx + 2, rm.y + 10, 18, 13);
-      rect(ctx, c.metal[3], lx + 4, rm.y + 13, 10, 1); rect(ctx, c.metal[3], lx + 4, rm.y + 16, 8, 1); rect(ctx, c.brass[2], lx + 14, rm.y + 17, 3, 3);
-      const bW = Math.min(24, rW - 1), bx = rm.x + rm.w - bW - 2;
-      box(ctx, c.wood[0], c.wood[1], bx, fY - tallH, bW, tallH);
-      for (let sh = 0; sh < 4; sh++) { const sy = fY - tallH + 3 + sh * Math.floor((tallH - 6) / 4); rect(ctx, c.wood[0], bx + 2, sy, bW - 4, 8); drawBooks(ctx, bx + 2, sy, bW - 4, 8, c, sh + 2); }
-      drawRoomWorkstation(ctx, lx, fY, Math.min(30, lW + 6), c, false, 'right');
-      return;
-    }
-
     // Tall signature prop on the theme side + wall art/shelf above desk side.
     if (t === 'ledger') {
       const cw = Math.min(20, lW);
@@ -419,11 +398,9 @@ const Office = (() => {
       const rp = roomPalette(rm, dark), fY = rm.y + rm.h - 10;
       // Theme upper wall + wainscot + room floor + cozy center rug.
       rect(ctx, rp.wall, rm.x, rm.y, rm.w, fY - rm.y);
-      if (!rm.boss) {
-        rect(ctx, rp.wain, rm.x, fY - 22, rm.w, 22);
-        rect(ctx, 'rgba(255,255,255,0.22)', rm.x, fY - 22, rm.w, 1);
-        rect(ctx, 'rgba(0,0,0,0.12)', rm.x, fY - 21, rm.w, 1);
-      }
+      rect(ctx, rp.wain, rm.x, fY - 22, rm.w, 22);
+      rect(ctx, 'rgba(255,255,255,0.22)', rm.x, fY - 22, rm.w, 1);
+      rect(ctx, 'rgba(0,0,0,0.12)', rm.x, fY - 21, rm.w, 1);
       rect(ctx, rp.floor, rm.x, fY, rm.w, 10);
       rect(ctx, 'rgba(0,0,0,0.14)', rm.x, fY, rm.w, 1);
       const rugW = Math.min(48, rm.w - 14), rugX = ri(rm.x + (rm.w - rugW) / 2);
@@ -454,9 +431,9 @@ const Office = (() => {
     for (const rm of p.rooms) {
       const clearL = rm.c ? ri(rm.x + rm.w / 2) - 20 : rm.x + rm.w + 1, clearR = rm.c ? clearL + 40 : rm.x + rm.w + 1;
       rect(ctx, c.mullionD, rm.x, rm.y, rm.w, 2);
-      if (rm.plate || rm.boss) {
+      if (rm.plate) {
         const sideW = rm.c ? Math.min(clearL - rm.x, rm.x + rm.w - clearR) - 2 : 8, plateW = Math.min(8, Math.max(0, sideW));
-        const pCol = rm.plate || c.brass[3], pBorder = rm.plate ? c.mullionD : c.brass[1];
+        const pCol = rm.plate, pBorder = c.mullionD;
         if (plateW >= 5) { const px = rm.doorRight ? rm.x + 1 : rm.x + rm.w - 1 - plateW; rect(ctx, pBorder, px, rm.y + 5, plateW, 4); rect(ctx, pCol, px + 1, rm.y + 6, plateW - 2, 2); }
         else rect(ctx, pCol, rm.doorRight ? rm.x + 2 : rm.x + rm.w - 12, rm.y - 4, 10, 2);
       }
@@ -696,6 +673,33 @@ const Office = (() => {
     rect(ctx, c.terra[2], x + 31, y + 27, 3, 3);
   }
 
+  // The desk of the BOSS. With no work, a lamp, a cup and a closed folder; at work, papers that pile up and a stamp.
+  function drawChiefDesk(ctx, x, y, c, f, busy) {
+    const X = x - 12, top = y + 29;
+    shadow(ctx, c.shade, X + 1, top + 16, 62, 4);
+    box(ctx, c.wood[0], c.wood[1], X + 2, top + 3, 60, 15);
+    for (const dx of [5, 45]) { rect(ctx, c.wood[2], X + dx, top + 6, 14, 9); rect(ctx, c.wood[3], X + dx, top + 6, 14, 1); rect(ctx, c.brass[2], X + dx + 5, top + 9, 4, 1); }
+    rect(ctx, c.wood[0], X, top, 64, 5); rect(ctx, c.wood[3], X + 1, top + 1, 62, 3); rect(ctx, c.wood[5], X + 1, top + 1, 62, 1);
+    // Lamp, on the left.
+    rect(ctx, c.brass[0], X + 4, top - 1, 7, 2); rect(ctx, c.brass[2], X + 7, top - 9, 1, 8);
+    rect(ctx, c.sage[0], X + 2, top - 13, 11, 5); rect(ctx, c.sage[2], X + 3, top - 12, 9, 3); rect(ctx, busy ? c.lampRim : c.brass[1], X + 4, top - 8, 7, 1);
+    if (busy) {
+      const n = Math.floor(f / 8) % 6; // sheets already signed
+      for (let i = 0; i <= n; i++) { rect(ctx, c.cream[0], X + 48 + (i % 2), top - 1 - i * 2, 11, 1); rect(ctx, '#fffdf6', X + 48 + (i % 2), top - 2 - i * 2, 11, 1); }
+      const down = f % 8 < 3 ? 0 : 4; // the stamp goes up and down on the sheet in front
+      rect(ctx, '#fffdf6', X + 25, top, 14, 3); rect(ctx, c.metal[3], X + 27, top + 1, 6, 1); if (f % 8 < 5) rect(ctx, c.terra[2], X + 34, top + 1, 3, 1);
+      rect(ctx, c.wood[0], X + 34, top - 5 - down, 3, 3); rect(ctx, c.terra[1], X + 33, top - 2 - down, 5, 2);
+    } else {
+      rect(ctx, c.teal[1], X + 25, top - 1, 14, 3); rect(ctx, c.teal[3], X + 25, top - 1, 14, 1); rect(ctx, c.brass[3], X + 31, top, 2, 1);
+      const st = Math.floor(f / 6) % 4; // the cup steams
+      box(ctx, c.cream[0], c.cream[3], X + 49, top - 5, 7, 6); rect(ctx, c.cream[0], X + 56, top - 4, 2, 3);
+      ctx.globalAlpha = 0.6; rect(ctx, c.cream[3], X + 51 + (st % 2), top - 8 - st, 1, 2); rect(ctx, c.cream[3], X + 53 - (st % 2), top - 7 - st, 1, 2); ctx.globalAlpha = 1;
+    }
+  }
+  function drawChiefChair(ctx, x, y, c) {
+    box(ctx, c.wood[0], c.terra[1], x + 4, y + 9, 32, 24); rect(ctx, c.terra[2], x + 6, y + 11, 28, 2);
+  }
+
   function paint(ctx, W, H, p, f, dark, picked) {
     if (!sprite) {
       bgCanvas = document.createElement('canvas');
@@ -708,9 +712,19 @@ const Office = (() => {
     ctx.drawImage(bgCanvas, 0, 0);
     paintDynamic(ctx, p, c, f, dark);
     const sCtx = sprite.getContext('2d');
+    if (p.chief && !p.out.some((s) => s.chief)) { drawChiefChair(ctx, p.chief.x, p.chief.y, c); drawChiefDesk(ctx, p.chief.x, p.chief.y, c, 0, false); }
     for (const s of [...p.out].sort((a, b) => a.z - b.z || a.y - b.y)) {
       const k = s.z === 2 ? 2 : 1; sCtx.clearRect(0, 0, 40, 40);
-      Characters.paint(sCtx, s.c.look, s.c.boss && s.c.state === 'done' ? 'working' : s.c.state, f + s.c.seed, picked === s.c.id && f % 32 < 16);
+      const g = f + s.c.seed, busy = s.c.state === 'working', hello = picked === s.c.id && f % 32 < 16;
+      if (s.chief) {
+        // Resting, it only looks at the desk and breathes (the first part of its movement at work, slower).
+        drawChiefChair(ctx, s.x, s.y, c);
+        Characters.paint(sCtx, s.c.look, 'working', busy ? g : Math.floor(g / 12) % 2 * 4, hello);
+        ctx.drawImage(sprite, s.x, s.y + (busy ? -1 : Math.floor(g / 12) % 2));
+        drawChiefDesk(ctx, s.x, s.y, c, g, busy);
+        continue;
+      }
+      Characters.paint(sCtx, s.c.look, s.c.state, g, hello);
       if (!s.sit) shadow(ctx, c.shade, s.x + 10 * k, s.y + 34 * k, 20 * k, 3 * k);
       ctx.imageSmoothingEnabled = false; ctx.drawImage(sprite, ri(s.x), ri(s.y), 40 * k, 40 * k);
       if (s.desk) drawFloorDesk(ctx, ri(s.x), ri(s.y), c, f + s.c.seed);

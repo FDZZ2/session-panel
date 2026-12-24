@@ -89,14 +89,13 @@
       for (const w of p.windows || []) {
         const known = typeof w.used === 'number', pct = known ? Math.max(0, Math.min(100, Math.round(w.used))) : 0;
         const m = el('div', `meter${known && pct >= HIGH && !stale(p) ? ' is-high' : ''}`), row = el('div', 'meter-row'), cells = el('div', 'cells');
-        row.append(el('span', '', w.name), el('span', 'meter-value', known ? `${pct}%` : w.renewed ? 'renewed' : 'no data'));
+        row.append(el('span', '', w.name), el('span', 'meter-reset', stale(p) ? 'Old data' : w.resetsAt ? resetText(w.resetsAt) : ''), el('span', 'meter-value', known ? `${pct}%` : w.renewed ? 'renewed' : 'no data'));
         if (known) {
           for (const [k, v] of [['role', 'progressbar'], ['aria-label', `${p.provider}, ${w.name}, used`], ['aria-valuemin', 0], ['aria-valuemax', 100], ['aria-valuenow', pct]]) cells.setAttribute(k, v);
         }
         const on = pct ? Math.max(1, Math.round(pct / 10)) : 0;
         for (let i = 0; i < 10; i++) cells.append(el('i', i < on ? 'on' : ''));
         m.append(row, cells);
-        if (stale(p)) m.append(el('p', 'meter-reset', 'Old data')); else if (w.resetsAt) m.append(el('p', 'meter-reset', resetText(w.resetsAt)));
         box.append(m);
       }
       return box;
@@ -257,7 +256,7 @@
     // The same chats are in the list, with keyboard and screen reader: here they are only for the eye and the pointer.
     $('people').setAttribute('aria-hidden', 'true');
     $('people').replaceChildren(...place.out.flatMap((s) => {
-      const c = s.c, k = s.z, asks = c.state === 'waiting', hit = el('div', 'person'), label = el('div', asks ? 'bubble' : `tag${s.room || s.desk ? ' in-room' : ''}`);
+      const c = s.c, k = s.z, asks = c.state === 'waiting', hit = el('div', 'person'), label = el('div', asks ? 'bubble' : `tag${s.room || s.desk || s.chief ? ' in-room' : ''}`);
       if (asks) {
         label.append(el('span', 'bubble-name', c.name), el('span', '', c.step));
         label.style.maxWidth = `${Math.min(232, place.span * S) - 8}px`;
