@@ -37,16 +37,22 @@ Everybody is always at the office. Those who work have their own room, and if th
 
 You need [Node.js](https://nodejs.org) 20 or newer, [Git](https://git-scm.com), and at least one of the tools above.
 
-**The easy way:** open one of those tools and write:
+There are two ways. Both end the same, and nothing in your settings changes until you say yes.
 
-> Download REPOSITORY_URL into `projects/panel` inside my home folder, read its AGENTS.md and install it for me.
+### Let your AI install it
 
-**By hand:**
+Open one of those tools and write:
+
+> Download https://github.com/FDZZ2/session-panel into `projects/panel` inside my home folder, read its AGENTS.md and install it for me.
+
+It shows you what it is going to change, waits for your yes and gives you the address of the panel. The instructions it follows are in [AGENTS.md](AGENTS.md).
+
+### Install it yourself
 
 1. Download it. The usual place is `projects/panel` inside your home folder. If that folder already has something else, choose another one.
 
    ```sh
-   git clone REPOSITORY_URL ~/projects/panel
+   git clone https://github.com/FDZZ2/session-panel ~/projects/panel
    cd ~/projects/panel
    ```
 
@@ -75,6 +81,8 @@ You need [Node.js](https://nodejs.org) 20 or newer, [Git](https://git-scm.com), 
    ```
 
 It opens at http://localhost:4747. Start a new chat and its character appears.
+
+### After installing
 
 **As an app:** in Chrome or Edge, press **Install as an app** at the bottom of the panel. It gets its own window and icon. The panel still has to be running.
 
