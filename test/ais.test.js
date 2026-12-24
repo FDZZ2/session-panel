@@ -205,7 +205,7 @@ test('a chat without a project never shows the internal folder of its AI, in any
     const c = computer(t, ai); c.panel('install', '--yes');
     c.chat(ai, 'chat-loose', path.join(...folder)); c.chat(ai, 'chat-garden', 'garden');
     const o = c.see(), loose = o.sessions.find((s) => !s.project);
-    assert.deepEqual([o.sessions.length, loose.name, loose.look.kind], [2, `${AIS[ai].product} chat`, 'base'], ai);
+    assert.deepEqual([o.sessions.length, loose.name, loose.look.kind], [2, `${{ claude: 'Claude', codex: 'ChatGPT', antigravity: 'Antigravity' }[ai]} chat`, 'base'], ai);
     assert.ok(!/No project|scratch|brain|id[123]|2026-01/.test(JSON.stringify(o)), ai);
     const list = c.panel('design').out;
     assert.ok(list.includes('garden') && !list.includes(folder.at(-2)), 'it is not offered for a design');
@@ -288,4 +288,12 @@ for (const [ai, a] of Object.entries(AIS)) test(`the ${a.product} BOSS is told o
   assert.equal(r.code, 0); assert.match(text, /a new project has no character design[\s\S]*panel\.js" design$/);
   if (ai !== 'antigravity') assert.equal(o.hookSpecificOutput.hookEventName, 'UserPromptSubmit');
   c.see(); assert.equal(write().out, quiet, 'only once');
+});
+test('called from a temporary folder, a chat is named after its AI and never after the folder', (t) => {
+  for (const [from, to, name] of [['claude', 'antigravity', 'Antigravity chat'], ['claude', 'codex', 'ChatGPT chat'], ['codex', 'claude', 'Claude chat']]) {
+    const c = computer(t, to), env = { [AIS[from].env]: 'chat-caller' };
+    c.chat(to, 'chat-helper', 'agy', env);
+    const s = c.see().sessions[0];
+    assert.deepEqual([s.name, s.project, s.look.kind, !!s.caller], [name, '', 'base', true]);
+  }
 });

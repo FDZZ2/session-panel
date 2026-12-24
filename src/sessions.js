@@ -8,7 +8,7 @@ const { readJson, writeJson, list } = require('./files.js');
 const { sanitize } = require('./sanitize.js');
 const { compute } = require('./state.js');
 const { modelOf } = require('./models.js');
-const { projectOf, movedTo } = require('./projects.js');
+const { projectOf, internal, movedTo } = require('./projects.js');
 const { ADAPTERS, get } = require('./adapters/index.js');
 const { load } = require('./config.js');
 const looks = require('./looks.js');
@@ -63,16 +63,17 @@ function sessions(now = Date.now(), quiet = false) {
       const open = record ? true : a.records && rec.size ? false : closed(ev) ? false : null;
       const s = compute(ev, record, open, now);
       if (!s || (!record && a.deleted && gone(a, id, ev, now))) continue;
-      const project = projectOf(folder), name = sanitize(project.name, 40);
-      const title = (record && record.name) || (Object.values(ev).sort((x, y) => y.ts - x.ts).find((e) => e.name) || {}).name;
+            const title = (record && record.name) || (Object.values(ev).sort((x, y) => y.ts - x.ts).find((e) => e.name) || {}).name;
       const caller = (!isBoss && ev.origin && ev.origin.caller) || null;
       if (caller) handed(s);
+      // An AI often calls another one from a temporary folder, whose name says nothing to the person.
+      const found = projectOf(folder), project = caller && found.root && internal(found.root) ? { root: null, name: '' } : found, name = sanitize(project.name, 40);
       const look = isBoss ? looks.boss(a.character) : a.character === main && project.root && !caller ? looks.project(a.character, project.root) : looks.base(a.character);
       cards.push({
         id: cardId(a.id, id), name: title || '', project: name, ai: a.name, look, model: modelOf(ev), ...s,
         ...(isBoss ? { boss: true } : {}), ...(record && record.open ? { open: record.open } : {}), _key: { source: a.id, id, caller, ...(look.kind === 'project' || (isBoss && project.root) ? { root: project.root, project: name } : {}) },
       });
-      if (!title) asked.push({ card: cards[cards.length - 1], id, ts: Math.max(...Object.values(ev).map((e) => e.ts)), other: project.root ? name : project.title ? sanitize(project.title, 60) : `${a.product} chat` });
+      if (!title) asked.push({ card: cards[cards.length - 1], id, ts: Math.max(...Object.values(ev).map((e) => e.ts)), other: project.root ? name : project.title ? sanitize(project.title, 60) : `${a.name} chat` });
       if (!order.has(name)) order.set(name, isBoss ? 0 : 1);
       if (isBoss) order.set(name, 0);
     }

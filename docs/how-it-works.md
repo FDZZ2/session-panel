@@ -65,7 +65,7 @@ If a variable is missing, the helper still appears, without the name of its call
 
 ## Titles of the chats
 
-Claude Code sends the title. Codex does not, so the panel asks for the title of the chats it shows with the `thread/read` request of `codex app-server`, at most every 5 minutes (1 minute for a new chat) and only while you look at the panel. It does not use the model. The answer also includes the start of the first message, which is dropped at once. A chat without a title shows its project or "Codex chat". Antigravity has no way to ask for the titles alone.
+Claude Code sends the title. Codex does not, so the panel asks for the title of the chats it shows with the `thread/read` request of `codex app-server`, at most every 5 minutes (1 minute for a new chat) and only while you look at the panel. It does not use the model. The answer also includes the start of the first message, which is dropped at once. A chat without a title shows its project or, without one, "Claude chat", "ChatGPT chat" or "Antigravity chat". A chat that another AI called from a temporary folder counts as one without a project. Antigravity has no way to ask for the titles alone.
 
 ## Usage limits
 

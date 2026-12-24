@@ -62,9 +62,10 @@ function projectOf(folder) {
 const INTERNAL = /[\\/](\.(claude|codex|gemini)|AppData|Library[\\/](Application Support|Caches)|node_modules)([\\/]|$)/i;
 const TEMP = [os.tmpdir(), (() => { try { return fs.realpathSync.native(os.tmpdir()); } catch { return os.tmpdir(); } })()].map((d) => norm(path.resolve(d)));
 const inside = (p, dir) => p === dir || p.startsWith(dir + path.sep);
+const internal = (root) => INTERNAL.test(root) || TEMP.some((d) => inside(root, d));
 function workplace(folder) {
   const { root } = projectOf(folder);
-  return !!root && !INTERNAL.test(root) && !TEMP.some((d) => inside(root, d)) && !inside(norm(HOME), root);
+  return !!root && !internal(root) && !inside(norm(HOME), root);
 }
 // Which of the folders of an event is the chat's: the first one that is a project, or else the first one.
 const firstFolder = (folders) => folders.find((f) => projectOf(f).root) || folders[0] || '';
@@ -73,4 +74,4 @@ function movedTo(from, folders) {
   if (folders.every((f) => f === from) || projectOf(from).root) return null;
   return folders.find(workplace) || null;
 }
-module.exports = { projectOf, firstFolder, movedTo };
+module.exports = { projectOf, internal, firstFolder, movedTo };
