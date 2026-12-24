@@ -36,6 +36,8 @@ Rules:
 function designs() {
   let list = [];
   try { list = require('./design-command.js').missing(); } catch { /* it is only a reminder */ }
+  const chief = B.current();
+  try { if (chief && list.length) require('./reminder.js').told(chief, list.map((p) => p.key)); } catch { /* it would be told twice */ }
   const { PANEL: design } = require('./design-command.js');
   return list.length ? `\n\nCharacters: ${list.length} project${list.length === 1 ? ' has' : 's have'} no design yet. Give each one a character that fits what it is about. Start with:\n\n  ${design}` : '';
 }

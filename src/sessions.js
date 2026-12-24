@@ -8,17 +8,26 @@ const { readJson, writeJson, list } = require('./files.js');
 const { sanitize } = require('./sanitize.js');
 const { compute } = require('./state.js');
 const { modelOf } = require('./models.js');
-const { projectOf } = require('./projects.js');
+const { projectOf, movedTo } = require('./projects.js');
 const { ADAPTERS, get } = require('./adapters/index.js');
 const { load } = require('./config.js');
 const looks = require('./looks.js');
 const boss = require('./boss.js');
+const reminder = require('./reminder.js');
+const { keyOf } = require('./designs.js');
 const { FOLDER } = require('./usage.js');
 const { titles } = require('./titles.js');
 
 const SID = /^[\w-]{6,64}$/;
 const cardId = (source, id) => crypto.createHash('sha256').update(`${source}:${id}`).digest('hex').slice(0, 16);
 
+// A loose chat that went to work in a project, seen in the AI's own record. It is saved, to keep it when the chat closes.
+function moved(source, id, ev, folder) {
+  const to = ev.origin && folder && movedTo(ev.origin.folder, [folder]);
+  if (!to) return;
+  ev.origin = { ...ev.origin, folder: to };
+  try { writeJson(path.join(SESSIONS, source, id, 'origin.json'), ev.origin); } catch { /* the next time */ }
+}
 function eventsOf(source, id) {
   const ev = {}, dir = path.join(SESSIONS, source, id);
   for (const f of list(dir)) {
@@ -37,7 +46,8 @@ function mainCharacter() {
 }
 
 // Returns { cards, bossCard, bossRecord }. Each card also carries _key (source and id), which the server removes.
-function sessions(now = Date.now()) {
+// quiet: without asking for titles, for when nobody is looking.
+function sessions(now = Date.now(), quiet = false) {
   const cards = [], main = mainCharacter(), chief = boss.current(), records = new Map(), order = new Map();
   for (const a of ADAPTERS) {
     const rec = a.records ? a.records() : new Map();
@@ -46,6 +56,7 @@ function sessions(now = Date.now()) {
     const asked = [];
     for (const id of ids) {
       const record = rec.get(id) || null, ev = eventsOf(a.id, id);
+      if (record) moved(a.id, id, ev, record.folder);
       const folder = String((ev.origin && ev.origin.folder) || (record && record.folder) || '');
       if (path.basename(folder) === path.basename(FOLDER)) continue; // the usage check is not a chat
       const isBoss = !!chief && chief.source === a.id && chief.id === id;
@@ -65,7 +76,7 @@ function sessions(now = Date.now()) {
       if (!order.has(name)) order.set(name, isBoss ? 0 : 1);
       if (isBoss) order.set(name, 0);
     }
-    const titleOf = titles(a.id, asked, now);
+    const titleOf = quiet ? () => '' : titles(a.id, asked, now);
     for (const x of asked) x.card.name = titleOf(x.id) || x.other;
   }
   // Who handed over each task. If that chat is no longer shown, at least its AI.
@@ -92,6 +103,12 @@ function gone(a, id, ev, now) {
   const recent = !a.records && Object.values(ev).some((e) => now - e.ts < 2 * 60e3), key = `${a.id}:${id}`, is = a.deleted(id, recent);
   if (is === false) withFile.add(key);
   return !!is && (!recent || withFile.has(key));
+}
+// Leaves the list of projects without a design for the BOSS's hook (reminder.js).
+function noteDesigns({ cards } = sessions(Date.now(), true)) {
+  const chief = boss.current();
+  if (!chief) return;
+  try { reminder.note(chief.source, cards.filter((c) => c._key.root).map((c) => keyOf(c._key.root))); } catch { /* the next time */ }
 }
 // For the command that designs the characters.
 function projects() { const character = mainCharacter(); return sessions().cards.filter((c) => c._key.root).map((c) => ({ root: c._key.root, name: c._key.project, character })); }
@@ -129,4 +146,4 @@ function deleteOld(now = Date.now()) {
     try { if (now - fs.statSync(dir).mtimeMs > 7 * 864e5) fs.rmSync(dir, { recursive: true, force: true }); } catch { /* in use */ }
   }
 }
-module.exports = { sessions, projects, bossInfo, markSeen, connected, deleteOld, cardId };
+module.exports = { sessions, noteDesigns, projects, bossInfo, markSeen, connected, deleteOld, cardId };

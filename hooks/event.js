@@ -2,7 +2,7 @@
 // Hook: node event.js <claude|codex|antigravity|gemini|other>
 // Reads one event from stdin, keeps the minimum and saves it in data/sessions/<ai>/<session>/<type>.json.
 // It uses no network and does not need the server. Whatever happens it exits with 0, so it never stops a chat,
-// and it never answers a permission request: the most it prints is an empty JSON object.
+// and it never answers a permission request. It prints an empty JSON object or, only for the BOSS, a short note.
 const TS = Math.round(performance.timeOrigin);
 const quit = () => process.exit(0);
 process.on('uncaughtException', quit);
@@ -13,6 +13,7 @@ const path = require('path');
 const { SESSIONS, BOSS } = require('../src/paths.js');
 const { readJson, writeJson } = require('../src/files.js');
 const { sanitize } = require('../src/sanitize.js');
+const { firstFolder, movedTo } = require('../src/projects.js');
 const { get, callerOf } = require('../src/adapters/index.js');
 
 const adapter = get(process.argv[2]);
@@ -31,12 +32,16 @@ function save(payload) {
     try { writeJson(path.join(BOSS, 'caller.json'), { source: adapter.id, id: r.id, ts: Date.now() }, 3, 15); } catch { /* the command says so */ }
   }
 
-  const folder = typeof r.folder === 'string' ? r.folder : '';
-  // The project is the folder where the chat began, even if it later moves around.
-  const origin = path.join(dir, 'origin.json');
-  if (folder && !readJson(origin)) {
+  // The project is the folder where the chat began, even if it later moves around. Only a chat that began without a
+  // project takes the first one it works in. A helper may work anywhere, so it does not move the chat.
+  const folders = (r.folders || [r.folder]).filter((f) => f && typeof f === 'string');
+  const file = path.join(dir, 'origin.json'), origin = readJson(file);
+  if (folders.length && !origin) {
     const caller = callerOf(adapter.id); // another AI handed it this task
-    writeJson(origin, { ts: TS, folder, ...(caller ? { caller } : {}) }, 3, 15);
+    writeJson(file, { ts: TS, folder: firstFolder(folders), ...(caller ? { caller } : {}) }, 3, 15);
+  } else if (folders.length && !r.agent) {
+    const folder = movedTo(origin.folder, folders);
+    if (folder) writeJson(file, { ...origin, folder }, 3, 15);
   }
 
   const target = path.join(dir, `${r.type}.json`), previous = readJson(target);
@@ -49,6 +54,15 @@ function save(payload) {
   if (r.title) body.name = sanitize(r.title, 60);
   // One file per type of event: two hooks at once do not overwrite each other.
   writeJson(target, body, 5, 15);
+  if (r.type === 'turn' && !r.agent && adapter.note) note(r.id);
+}
+// The person has just written to the BOSS: if a new project has no design, it is told once.
+let said = '';
+function note(id) {
+  const chief = readJson(path.join(BOSS, 'session.json'));
+  if (!chief || chief.id !== id || chief.source !== adapter.id) return;
+  const text = require('../src/reminder.js').take(chief);
+  if (text) said = adapter.note(text);
 }
 
 let raw = '';
@@ -58,6 +72,6 @@ process.stdin.on('error', quit);
 process.stdin.on('end', () => {
   try { save(JSON.parse(raw)); } catch { /* never bother the chat */ }
   // Codex wants JSON when a turn ends; Antigravity and Gemini CLI want it always. `{}` decides nothing.
-  const answer = adapter.reply || (adapter.id === 'codex' && /"hook_event_name"\s*:\s*"Stop"/.test(raw) ? '{}' : '');
+  const answer = said || adapter.reply || (adapter.id === 'codex' && /"hook_event_name"\s*:\s*"Stop"/.test(raw) ? '{}' : '');
   if (answer) process.stdout.write(answer, quit); else quit();
 });

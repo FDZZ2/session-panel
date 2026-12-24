@@ -5,7 +5,7 @@ const os = require('os');
 const path = require('path');
 const { readJson, list, alive } = require('../files.js');
 const { sanitize } = require('../sanitize.js');
-const { ASK, PERMISSION, REVIEW, stepName, endsWithQuestion, planFrom } = require('./common.js');
+const { ASK, PERMISSION, REVIEW, stepName, endsWithQuestion, planFrom, noteFor } = require('./common.js');
 
 const home = () => process.env.PANEL_CLAUDE_HOME || process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
 
@@ -96,4 +96,4 @@ function deleted(id) {
   return dirs.length > 0 && !dirs.some((d) => fs.existsSync(path.join(chats, d, `${id}.jsonl`)));
 }
 
-module.exports = { id: 'claude', name: 'Claude', product: 'Claude Code', character: 'quill', sessionEnv: 'CLAUDE_CODE_SESSION_ID', wakes: true, home, read, records, deleted };
+module.exports = { id: 'claude', name: 'Claude', product: 'Claude Code', character: 'quill', sessionEnv: 'CLAUDE_CODE_SESSION_ID', wakes: true, home, read, records, deleted, note: noteFor('UserPromptSubmit') };

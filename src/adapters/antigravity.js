@@ -32,7 +32,8 @@ function read(e) {
   }
   if (agent) r = ['agent', { agent }];
   return {
-    id: root, folder: e.cwd || (Array.isArray(e.workspacePaths) ? e.workspacePaths[0] : '') || '', type: r[0], data: r[1], agent, model: e.modelName,
+    // cwd is empty, or an internal folder, in a chat without a workspace; workspacePaths are the open ones.
+    id: root, folders: [e.cwd, ...(Array.isArray(e.workspacePaths) ? e.workspacePaths : [])], type: r[0], data: r[1], agent, model: e.modelName,
     command: e.hookEventName === 'PreToolUse' && tool === 'run_command' ? (call.args || {}).CommandLine : undefined,
   };
 }
@@ -49,4 +50,6 @@ function deleted(id) {
   }
   return any ? true : null;
 }
-module.exports = { id: 'antigravity', name: 'Antigravity', product: 'Antigravity', character: 'dew', sessionEnv: 'ANTIGRAVITY_ROOT_CONVERSATION_ID', wakes: false, home, read, deleted, reply: '{}' };
+// Read before the model is called. It stays in the conversation, so it is sent only once.
+const note = (text) => JSON.stringify({ injectSteps: [{ systemMessage: { systemMessage: text } }] });
+module.exports = { id: 'antigravity', name: 'Antigravity', product: 'Antigravity', character: 'dew', sessionEnv: 'ANTIGRAVITY_ROOT_CONVERSATION_ID', wakes: false, home, read, deleted, reply: '{}', note };

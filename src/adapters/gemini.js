@@ -1,7 +1,7 @@
 'use strict';
 // Gemini CLI. Hooks: https://geminicli.com/docs/hooks/reference/
 // Its hooks run one after another with the chat, so event.js has to be quick.
-const { ASK, PERMISSION, stepName, endsWithQuestion } = require('./common.js');
+const { ASK, PERMISSION, stepName, endsWithQuestion, noteFor } = require('./common.js');
 const { home } = require('./antigravity.js');
 
 const TOOLS = [
@@ -29,4 +29,4 @@ function read(e) {
     command: e.hook_event_name === 'BeforeTool' && e.tool_name === 'run_shell_command' ? (e.tool_input || {}).command : undefined,
   };
 }
-module.exports = { id: 'gemini', name: 'Gemini', product: 'Gemini CLI', character: 'dew', sessionEnv: 'GEMINI_SESSION_ID', wakes: false, home, read, reply: '{}' };
+module.exports = { id: 'gemini', name: 'Gemini', product: 'Gemini CLI', character: 'dew', sessionEnv: 'GEMINI_SESSION_ID', wakes: false, home, read, reply: '{}', note: noteFor('BeforeAgent') };

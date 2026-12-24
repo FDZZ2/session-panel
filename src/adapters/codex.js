@@ -5,7 +5,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { ASK, PERMISSION, stepName, endsWithQuestion, planFrom } = require('./common.js');
+const { ASK, PERMISSION, stepName, endsWithQuestion, planFrom, noteFor } = require('./common.js');
 
 const home = () => process.env.PANEL_CODEX_HOME || process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
 const SHELL = /^(Bash|exec_command)$/;
@@ -64,4 +64,4 @@ function deleted(id, recent = false, now = Date.now()) {
   if (known || indexedHome !== home() || now - indexed > (recent ? SOON : EVERY)) { index = chatFiles(); indexed = now; indexedHome = home(); }
   return index && index.size ? !index.has(key) : null;
 }
-module.exports = { id: 'codex', name: 'ChatGPT', product: 'Codex', character: 'echo', sessionEnv: 'CODEX_THREAD_ID', wakes: false, home, read, deleted };
+module.exports = { id: 'codex', name: 'ChatGPT', product: 'Codex', character: 'echo', sessionEnv: 'CODEX_THREAD_ID', wakes: false, home, read, deleted, note: noteFor('UserPromptSubmit') };

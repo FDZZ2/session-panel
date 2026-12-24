@@ -8,7 +8,7 @@ const path = require('path');
 const { PUBLIC, ROOT } = require('./paths.js');
 const { allowed, fromPanel } = require('./access.js');
 const { usage } = require('./usage.js');
-const { sessions, bossInfo, markSeen, connected, deleteOld } = require('./sessions.js');
+const { sessions, noteDesigns, bossInfo, markSeen, connected, deleteOld } = require('./sessions.js');
 const boss = require('./boss.js');
 const { load } = require('./config.js');
 const { get } = require('./adapters/index.js');
@@ -24,6 +24,7 @@ const INVITE = `You are the BOSS of my Session Panel. Run this command and follo
 
 function overview() {
   const s = sessions(), info = bossInfo(s), ids = new Set([...(load().connected || []), ...connected().map((a) => a.id)]);
+  noteDesigns(s);
   return {
     app: 'session-panel', now: Date.now(), hooks: ids.size > 0, tools: [...ids].map(get).filter((a) => a && a.home).map((a) => a.product), usage: usage(),
     sessions: s.cards.map(({ _key, ...c }) => c),
@@ -99,6 +100,7 @@ function listen(port, ready) {
   });
   deleteOld(); boss.deleteOld();
   setInterval(() => { deleteOld(); boss.deleteOld(); }, 864e5).unref();
+  setInterval(() => { try { noteDesigns(); } catch { /* the next time */ } }, 60e3).unref(); // also with the page closed
   server.listen(port, '127.0.0.1', ready);
 }
 module.exports = { server, listen, overview, INVITE };

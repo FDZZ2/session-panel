@@ -56,4 +56,21 @@ function projectOf(folder) {
   cache.set(raw, r);
   return r;
 }
-module.exports = { projectOf };
+
+// A chat stays in the project where it began. Only a loose chat can move, once: to the first project it works in.
+// Folders of the system or of the AIs (temporary files, settings) are not a project somebody went to work in.
+const INTERNAL = /[\\/](\.(claude|codex|gemini)|AppData|Library[\\/](Application Support|Caches)|node_modules)([\\/]|$)/i;
+const TEMP = [os.tmpdir(), (() => { try { return fs.realpathSync.native(os.tmpdir()); } catch { return os.tmpdir(); } })()].map((d) => norm(path.resolve(d)));
+const inside = (p, dir) => p === dir || p.startsWith(dir + path.sep);
+function workplace(folder) {
+  const { root } = projectOf(folder);
+  return !!root && !INTERNAL.test(root) && !TEMP.some((d) => inside(root, d)) && !inside(norm(HOME), root);
+}
+// Which of the folders of an event is the chat's: the first one that is a project, or else the first one.
+const firstFolder = (folders) => folders.find((f) => projectOf(f).root) || folders[0] || '';
+// The project that a loose chat has just moved to, or null if it stays where it is.
+function movedTo(from, folders) {
+  if (folders.every((f) => f === from) || projectOf(from).root) return null;
+  return folders.find(workplace) || null;
+}
+module.exports = { projectOf, firstFolder, movedTo };

@@ -1,6 +1,6 @@
 'use strict';
 // Shared by all adapters. An adapter turns one hook payload into the least the panel needs:
-//   { id, folder, type, data, model?, effort?, title?, agent?, command? }
+//   { id, folder (or folders, if it names several), type, data, model?, effort?, title?, agent?, command? }
 // `command` is only used in memory to notice the panel's own `boss` command. It is never saved.
 const { sanitize } = require('../sanitize.js');
 
@@ -18,4 +18,7 @@ const endsWithQuestion = (text) => /[?？][\s*_)"'”’»`]*$/.test(String(text
 const STATUS = { completed: 'completed', in_progress: 'in_progress', pending: 'pending' };
 const planFrom = (items, text, status) => ({ steps: items.slice(0, 30).map((i) => ({ t: sanitize(i && i[text]), s: STATUS[i && i[status]] || 'pending' })) });
 
-module.exports = { STEPS, ASK, PERMISSION, REVIEW, stepName, endsWithQuestion, planFrom };
+// What a hook prints so that the AI reads a note next to the person's message. Claude Code, Codex and Gemini CLI share it.
+const noteFor = (hookEventName) => (text) => JSON.stringify({ hookSpecificOutput: { hookEventName, additionalContext: text } });
+
+module.exports = { noteFor, STEPS, ASK, PERMISSION, REVIEW, stepName, endsWithQuestion, planFrom };

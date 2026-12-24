@@ -213,4 +213,79 @@ test('a chat without a project never shows the internal folder of its AI, in any
   const { projectOf } = require('../src/projects.js');
   assert.equal(projectOf(path.join(os.tmpdir(), 'scratch-workspaces')).name, 'scratch-workspaces');
   assert.equal(projectOf(path.join(os.tmpdir(), 'scratch-pad')).name, 'scratch-pad');
+  const { movedTo } = require('../src/projects.js'), to = path.join(path.parse(ROOT).root, 'invented-work', 'Library', 'garden');
+  assert.equal(movedTo(os.homedir(), [to]), to, 'an ordinary folder with that name counts');
+});
+
+// These folders do not exist and are not inside the temporary one, which never counts as a place of work.
+const WORK = path.join(path.parse(ROOT).root, 'invented-work'), work = (name) => path.join(WORK, name);
+const LOOSE = {
+  claude: ['Claude-Data', 'x1', 'scratch-workspaces', 'x2', 'x3', 'scratch-2026-01-31-abc123'],
+  codex: ['Documents', 'Codex', '2026-01-31', 'some-words'], antigravity: ['.gemini', 'antigravity', 'brain', 'x1', 'scratch'],
+};
+for (const [ai, a] of Object.entries(AIS)) test(`a loose ${a.product} chat takes the project it goes to work in, and keeps it`, (t) => {
+  const c = computer(t, ai); c.panel('install', '--yes');
+  const data = path.join(c.d, 'data'), loose = path.join(c.d, ...LOOSE[ai]), one = () => { const s = c.see().sessions; assert.equal(s.length, 1); return s[0]; };
+  const say = (folder, more, extra) => { const r = send(data, ai, { ...a.turn('chat-moves', folder), ...more }, extra); assert.deepEqual([r.code, r.err], [0, '']); };
+  const origin = () => JSON.parse(fs.readFileSync(path.join(data, 'sessions', ai, 'chat-moves', 'origin.json'), 'utf8'));
+  say(loose); const before = origin();
+  assert.deepEqual([one().project, one().look.kind], ['', 'base']);
+  say(path.join(os.tmpdir(), 'some-output')); say(path.join(os.homedir(), `.${a.folder.split('/')[0]}`, 'things')); say(path.dirname(os.homedir()));
+  assert.equal(one().project, '', 'internal and temporary folders are not a project');
+  say(work('garden'));
+  assert.deepEqual([one().project, one().look.kind, one().look.character], ['garden', 'project', a.character]);
+  assert.deepEqual(origin(), { ...before, folder: work('garden') });
+  assert.match(c.panel('design').out, /no design {2}garden/);
+  const look = one().look;
+  say(work('recipes')); say(loose); c.stop(ai, 'chat-moves', '', 'Done.');
+  assert.deepEqual([one().project, one().look], ['garden', look], 'neither to another project nor back');
+  if (ai !== 'antigravity') { send(data, ai, { session_id: 'chat-moves', cwd: loose, hook_event_name: 'SessionEnd' }); assert.equal(one().project, 'garden', 'closed'); }
+});
+test('a chat that began in a project does not move, in any of the three', (t) => {
+  for (const [ai, a] of Object.entries(AIS)) {
+    const c = computer(t, ai), data = path.join(c.d, 'data');
+    for (const f of [work('garden'), work('recipes'), path.join(c.d, ...LOOSE[ai])]) send(data, ai, a.turn('chat-stays', f));
+    assert.equal(c.see().sessions[0].project, 'garden', ai);
+  }
+});
+test('a loose chat called by another AI takes the project but keeps the base character and its caller', (t) => {
+  for (const [from, to] of [['claude', 'codex'], ['codex', 'antigravity'], ['antigravity', 'claude']]) {
+    const c = computer(t, to), data = path.join(c.d, 'data'), env = { [AIS[from].env]: 'chat-caller' }; c.panel('install', '--yes');
+    send(data, to, AIS[to].turn('chat-helper', path.join(c.d, ...LOOSE[to])), env); send(data, to, AIS[to].turn('chat-helper', work('garden')), env);
+    const s = c.see().sessions[0];
+    assert.deepEqual([s.project, s.look.kind, s.look.character, !!s.caller], ['garden', 'base', AIS[to].character, true], to);
+    assert.doesNotMatch(c.panel('design').out, /garden/);
+  }
+});
+test('Antigravity: the open workspace counts even if cwd is internal, and a helper does not move the chat', (t) => {
+  const c = computer(t, 'antigravity'), data = path.join(c.d, 'data'), a = AIS.antigravity, loose = path.join(c.d, ...LOOSE.antigravity);
+  send(data, 'antigravity', { ...a.turn('chat-space', loose), workspacePaths: [loose] });
+  send(data, 'antigravity', { ...a.turn('chat-child', work('recipes')), rootConversationId: 'chat-space' });
+  assert.equal(c.see().sessions[0].project, '');
+  send(data, 'antigravity', { ...a.turn('chat-space', loose), workspacePaths: [loose, work('garden')] });
+  assert.equal(c.see().sessions[0].project, 'garden');
+});
+test("Claude: its record moves a loose chat that was already saved, and it stays after closing", (t) => {
+  const c = computer(t, 'claude'); c.panel('install', '--yes');
+  const loose = path.join(c.d, ...LOOSE.claude), file = path.join(c.d, 'claude', 'sessions', '1.json'), now = Date.now();
+  send(path.join(c.d, 'data'), 'claude', AIS.claude.turn('chat-moves', loose));
+  const record = (cwd) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify({ pid: process.pid, sessionId: 'chat-moves', cwd, status: 'busy', startedAt: now - 9e4, promptedAt: now, statusUpdatedAt: now })); };
+  record(loose); assert.equal(c.see().sessions[0].project, '');
+  record(work('garden')); assert.deepEqual([c.see().sessions[0].project, c.see().sessions[0].look.kind], ['garden', 'project']);
+  record(work('recipes')); assert.equal(c.see().sessions[0].project, 'garden');
+  fs.rmSync(file); assert.equal(c.see().sessions[0].project, 'garden');
+});
+for (const [ai, a] of Object.entries(AIS)) test(`the ${a.product} BOSS is told once, in its own chat, that a new project has no design`, (t) => {
+  const c = computer(t, ai); c.panel('install', '--yes');
+  c.chat(ai, 'chat-boss', 'office'); c.chat(ai, 'chat-one', 'garden');
+  assert.match(c.node([PANEL, 'boss', 'claim'], { [a.env]: 'chat-boss' }).out, /no design yet/);
+  const quiet = ai === 'antigravity' ? '{}' : '', write = (id = 'chat-boss') => c.chat(ai, id, 'office');
+  c.see(); assert.equal(write().out, quiet, 'claiming already said it');
+  c.chat(ai, 'chat-two', 'recipes'); c.see();
+  assert.equal(write('chat-one').out, quiet, 'only the BOSS');
+  const r = write(), o = JSON.parse(r.out);
+  const text = ai === 'antigravity' ? o.injectSteps[0].systemMessage.systemMessage : o.hookSpecificOutput.additionalContext;
+  assert.equal(r.code, 0); assert.match(text, /a new project has no character design[\s\S]*panel\.js" design$/);
+  if (ai !== 'antigravity') assert.equal(o.hookSpecificOutput.hookEventName, 'UserPromptSubmit');
+  c.see(); assert.equal(write().out, quiet, 'only once');
 });
