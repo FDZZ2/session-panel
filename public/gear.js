@@ -387,8 +387,26 @@ const Gear = (() => {
     layer.row(VEIN, yB - 3, xL + 2 + sway, xL + 3 + sway);
   }
 
+  // A piece designed for one project (docs/character-design.md): rows of letters and a palette. The server checks it.
+  function drawPiece(layer, piece, cx, bottom, k) {
+    const frames = piece.frames || [piece.rows], rows = frames[Math.floor((k * frames.length) / 16)] || [], colors = piece.palette || {};
+    rows.forEach((row, j) => {
+      const x = Math.ceil(cx - row.length / 2), y = bottom - rows.length + 1 + j;
+      for (let i = 0; i < row.length; i++) {
+        if (colors[row[i]] && x + i >= 0 && x + i < 40 && y >= 0 && y < 40) layer.put(colors[row[i]], x + i, y);
+      }
+    });
+  }
+  // The five tones of a color that is not in the list.
+  function learn(color) {
+    if (typeof color !== 'string' || !/^#[0-9a-f]{6}$/.test(color) || COLORS[color]) return;
+    const mix = (to, part) => `#${[1, 3, 5].map((i) => Math.round(parseInt(color.slice(i, i + 2), 16) * (1 - part) + to * part).toString(16).padStart(2, '0')).join('')}`;
+    COLORS[color] = { main: color, light: mix(255, 0.36), shade: mix(0, 0.36), soft: mix(255, 0.6), pale: mix(255, 0.82) };
+  }
+
   function hat(layer, id, cx, topY, frame) {
     if (!layer || !id) return;
+    if (typeof id === 'object') { drawPiece(layer, id, 20, Math.round(topY) + (id.down || 0), norm16(frame)); return; }
     const xL = Math.floor(Number(cx) || 19.5);
     const yB = Math.round(Number(topY) || 0);
     const k = norm16(frame);
@@ -848,6 +866,7 @@ const Gear = (() => {
   function tool(layer, id, frame) {
     if (!layer || !id) return;
     const k = norm16(frame);
+    if (typeof id === 'object') { drawPiece(layer, id, 20, 35, k); return; }
 
     if (id === 'laptop') drawLaptop(layer, k);
     else if (id === 'sketch') drawSketch(layer, k);
@@ -859,5 +878,5 @@ const Gear = (() => {
     else if (id === 'toolbox') drawToolbox(layer, k);
   }
 
-  return { hat, tool, COLORS, HATS, TOOLS };
+  return { hat, tool, learn, COLORS, HATS, TOOLS };
 })();

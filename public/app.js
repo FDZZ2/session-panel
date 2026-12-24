@@ -252,6 +252,7 @@
       officeCanvas.style.width = `${W * S}px`;
       officeCanvas.style.height = `${H * S}px`;
     }
+    for (const c of people) Gear.learn(c.look.color);
     place = Office.plan(people, W, H, foot);
     // The same chats are in the list, with keyboard and screen reader: here they are only for the eye and the pointer.
     $('people').setAttribute('aria-hidden', 'true');

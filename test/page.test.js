@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const looks = require('../src/looks.js');
+const looks = require('../src/looks.js'), Designs = require('../src/designs.js'), Draw = require('../src/draw.js');
 
 const PUBLIC = path.join(__dirname, '..', 'public'), read = (f) => fs.readFileSync(path.join(PUBLIC, f), 'utf8');
 const page = vm.createContext({}); page.window = page;
@@ -103,4 +103,34 @@ test('the app keeps no data for later', () => {
   assert.ok(!/cache\.put|c\.put/.test(sw));
   assert.ok(!/'\/'|index|\/api\//.test(sw.match(/const CACHE[^;]+;/)[0]));
   for (const i of JSON.parse(read('app.webmanifest')).icons) assert.ok(fs.existsSync(path.join(PUBLIC, i.src)));
+});
+
+const block = (w, h, c = 'a') => Array(h).fill(c.repeat(w)), hex = { a: '#ffffff', b: '#c03030' };
+const design = (more) => ({ color: '#2f8f6b', hat: { palette: hex, rows: block(8, 5) }, tool: { palette: hex, frames: [block(18, 10), block(18, 10, 'b')] }, room: 'house', ...more });
+test('a designed character is drawn with its own pieces and still fits', () => {
+  for (const c of AIS) for (const s of STATES) for (let f = 0; f < 16; f++) {
+    const px = draw({ character: c, kind: 'project', ...Designs.check(design({ hat: { palette: hex, rows: block(16, 11), down: 3 }, tool: { palette: hex, rows: block(24, 11) } })) }, s, f);
+    for (const at of px.keys()) { const [x, y] = at.split(',').map(Number); assert.ok(x >= 0 && x < 40 && y >= 0 && y < 40, `${c} ${s} ${f}: ${at}`); }
+  }
+  for (const c of AIS) {
+    const look = { character: c, kind: 'project', ...Designs.check(design()) };
+    assert.notEqual(text(draw(look, 'working', 2)), text(draw({ ...look, hat: 'cap' }, 'working', 2)));
+    assert.notEqual(text(draw(look, 'working', 2)), text(draw({ ...look, color: '#8f2f6b' }, 'working', 2)));
+    assert.ok([...draw(look, 'working', 2).values()].includes('#ffffff') && [...draw(look, 'working', 10).values()].includes('#c03030'), 'the tool moves');
+    assert.notEqual(Characters.key(look), Characters.key({ ...look, hat: 'cap' }));
+  }
+});
+test('a design is only checked data', () => {
+  const bad = [{ color: '#000000' }, { color: '#ffffff' }, { color: 'red; x' }, { room: 'castle' }, { hat: 'crown' }, { hat: { palette: hex, rows: block(17, 5) } }, { hat: { palette: hex, rows: block(8, 9) } },
+    { hat: { palette: hex, rows: ['aaaa', 'aaa'] } }, { hat: { palette: hex, rows: ['aaaaaax'] } }, { hat: { palette: { a: 'url(x)' }, rows: block(8, 5) } }, { tool: { palette: hex, rows: block(18, 12) } },
+    { tool: { palette: hex, rows: block(4, 2) } }, { tool: { palette: hex, frames: [block(18, 9), block(18, 10)] } }, { tool: { palette: hex, rows: block(18, 10), script: 'x' } }, { hat: { palette: hex, rows: block(8, 5), down: 9 } }];
+  for (const b of bad) assert.throws(() => Designs.check(design(b)), JSON.stringify(b));
+  assert.deepEqual(Object.keys(Designs.check({ ...design(), project: 'garden', other: 1 })).sort(), ['color', 'hat', 'room', 'tool'], 'anything else is dropped');
+});
+test('the design rules: the example is valid and the base characters are the real ones', () => {
+  const docs = path.join(__dirname, '..', 'docs'), guide = fs.readFileSync(path.join(docs, 'character-design.md'), 'utf8');
+  Designs.check(JSON.parse(/```json\n([\s\S]*?)```/.exec(guide.replace(/\r/g, ''))[1]));
+  for (const name of [...looks.HATS, ...looks.TOOLS, ...looks.ROOMS, ...looks.COLORS]) assert.ok(guide.includes(`\`${name}\``), name);
+  for (const c of ['quill', 'echo', 'dew']) assert.equal(fs.readFileSync(path.join(docs, 'characters', `${c}.txt`), 'utf8').replace(/\r/g, ''), Draw.bare(c));
+  assert.equal(Draw.sheet([looks.base('quill')]).subarray(1, 4).toString(), 'PNG');
 });

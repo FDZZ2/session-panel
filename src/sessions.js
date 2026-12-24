@@ -59,7 +59,7 @@ function sessions(now = Date.now()) {
       const look = isBoss ? looks.boss(a.character) : a.character === main && project.root && !caller ? looks.project(a.character, project.root) : looks.base(a.character);
       cards.push({
         id: cardId(a.id, id), name: title || '', project: name, ai: a.name, look, model: modelOf(ev), ...s,
-        ...(isBoss ? { boss: true } : {}), ...(record && record.open ? { open: record.open } : {}), _key: { source: a.id, id, caller },
+        ...(isBoss ? { boss: true } : {}), ...(record && record.open ? { open: record.open } : {}), _key: { source: a.id, id, caller, ...(look.kind === 'project' || (isBoss && project.root) ? { root: project.root, project: name } : {}) },
       });
       if (!title) asked.push({ card: cards[cards.length - 1], id, ts: Math.max(...Object.values(ev).map((e) => e.ts)), other: project.root ? name : project.title ? sanitize(project.title, 60) : `${a.product} chat` });
       if (!order.has(name)) order.set(name, isBoss ? 0 : 1);
@@ -93,6 +93,8 @@ function gone(a, id, ev, now) {
   if (is === false) withFile.add(key);
   return !!is && (!recent || withFile.has(key));
 }
+// For the command that designs the characters.
+function projects() { const character = mainCharacter(); return sessions().cards.filter((c) => c._key.root).map((c) => ({ root: c._key.root, name: c._key.project, character })); }
 function closed(ev) { return !!ev.exit && Object.entries(ev).every(([k, e]) => k === 'exit' || k === 'seen' || e.ts <= ev.exit.ts); }
 
 // What the BOSS is waiting for. It is answered in its own chat, never from the panel.
@@ -127,4 +129,4 @@ function deleteOld(now = Date.now()) {
     try { if (now - fs.statSync(dir).mtimeMs > 7 * 864e5) fs.rmSync(dir, { recursive: true, force: true }); } catch { /* in use */ }
   }
 }
-module.exports = { sessions, bossInfo, markSeen, connected, deleteOld, cardId };
+module.exports = { sessions, projects, bossInfo, markSeen, connected, deleteOld, cardId };

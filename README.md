@@ -93,6 +93,7 @@ It opens at http://localhost:4747. Start a new chat and its character appears.
 Press **Choose your BOSS** in the panel, copy the text and paste it in the chat you prefer. That chat runs one command and puts on a suit.
 
 - Its AI becomes your main AI: its projects get their own characters. The other AIs help with their base character.
+- It designs a character for each of your projects, with a color, a hat and a tool that fit what the project is about. If you do not like one, ask it in that chat to change it. The rules are in [docs/character-design.md](docs/character-design.md).
 - You can write to it from the panel and get answers and files back.
 - A message from the panel can never approve a permission. You do that in the chat itself.
 - To change it, do the same in another chat. There is only one BOSS.

@@ -21,6 +21,7 @@ If the panel is off, the hooks still save the state. If a hook fails, the chat g
 | `src/looks.js` | Which character each chat gets |
 | `src/boss.js`, `src/boss-command.js` | Mailbox of the BOSS |
 | `src/usage.js` | Usage limits |
+| `src/designs.js`, `src/design-command.js`, `src/draw.js` | Designed characters: checks, command and preview |
 | `src/titles.js` | Titles of the Codex chats |
 | `src/server.js`, `src/access.js` | Server and who may use it |
 | `src/setup/` | Installer, start with the computer |
@@ -42,7 +43,7 @@ For Claude Code, the panel also looks at the list of open chats in `~/.claude/se
 
 ## Characters
 
-The main AI is the BOSS's. Without a BOSS it is the only one you connected. Each project of the main AI gets a color, a hat, a tool and a room, choosing what is used least, and keeps them in `data/projects.json`. Only a fingerprint of the folder is stored there. Chats outside a project, and the other AIs, use the base character of their AI.
+The main AI is the BOSS's. Without a BOSS it is the only one you connected. Each project of the main AI gets a color, a hat, a tool and a room, choosing what is used least, and keeps them in `data/projects.json`. Only a fingerprint of the folder is stored there. When the BOSS designs a look for a project (`panel design`, [character-design.md](character-design.md)), it is kept in `data/designs.json` and wins over the automatic one. A design is data, checked when it is saved and when it is read; it never contains code. Chats outside a project, and the other AIs, use the base character of their AI.
 
 ## When one AI calls another
 

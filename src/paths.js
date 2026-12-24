@@ -13,6 +13,7 @@ module.exports = {
   SESSIONS: path.join(DATA, 'sessions'),
   BOSS: path.join(DATA, 'boss'),
   PROJECTS: path.join(DATA, 'projects.json'),
+  DESIGNS: path.join(DATA, 'designs.json'),
   CONFIG: path.join(DATA, 'config.json'),
   USAGE: path.join(DATA, 'usage.json'),
 };

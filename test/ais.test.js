@@ -174,3 +174,24 @@ test('a chat whose file was seen goes away as soon as it is deleted, not when it
     fs.rmSync(j(day, one)); fs.renameSync(j(day, two), j(old, two)); fs.rmSync(j(db, five)); out.push(see(), see()); console.log(out.join(' '))`]);
   assert.equal(r.out.trim(), 'p1,p2,p4,p5 p2,p4 p2,p4');
 });
+for (const [ai, a] of Object.entries(AIS)) test(`the ${a.product} BOSS designs its projects, and nothing changes by itself`, (t) => {
+  const c = computer(t, ai); c.panel('install', '--yes');
+  c.chat(ai, 'chat-one', 'garden'); c.chat(ai, 'chat-two', 'recipes');
+  const cli = (order, body) => { const r = spawnSync(process.execPath, [PANEL, 'design', ...order], { encoding: 'utf8', input: body ? JSON.stringify(body) : '', env: { ...cleanEnv(), PANEL_DATA: path.join(c.d, 'data'), PANEL_HOME: c.d, PANEL_CLAUDE_HOME: path.join(c.d, 'claude'), PANEL_CODEX_HOME: path.join(c.d, 'codex'), PANEL_GEMINI_HOME: path.join(c.d, 'gemini') } }); return { code: r.status, out: r.stdout + r.stderr }; };
+  const look = (name) => c.see().sessions.find((s) => s.project === name).look, before = look('recipes');
+  assert.match(c.node([PANEL, 'boss', 'claim'], { [a.env]: 'chat-boss' }).out, /2 projects have no design yet[\s\S]*panel\.js" design/);
+  assert.match(cli([]).out, /no design {2}garden[\s\S]*character-design\.md/);
+  const mine = { project: 'garden', color: '#2f8f6b', hat: { palette: { a: '#ffffff' }, rows: ['aaaaaa', 'aaaaaa'] }, tool: 'book', room: 'house' };
+  const file = path.join(c.d, 'designs.json'); fs.writeFileSync(file, JSON.stringify(mine));
+  assert.equal(cli(['preview', file]).code, 0);
+  assert.match(cli(['save', file + 'x']).out, /cannot be read/);
+  assert.notEqual(look('garden').color, '#2f8f6b', 'a preview saves nothing');
+  assert.equal(cli(['save'], [mine]).code, 0);
+  assert.deepEqual([look('garden').color, look('garden').hat, look('garden').character], ['#2f8f6b', mine.hat, a.character]);
+  assert.deepEqual(look('recipes'), before, 'the others stay as they were');
+  assert.match(cli(['save'], { ...mine, color: 'red' }).out, /Already designed: garden/);
+  assert.equal(cli(['save', '--replace'], { ...mine, color: 'red' }).code, 0); assert.equal(look('garden').color, 'red');
+  assert.match(cli(['save'], { ...mine, project: 'recipes', hat: 'crown' }).out, /Nothing was saved: recipes: hat/);
+  assert.match(cli(['save'], { ...mine, project: 'other' }).out, /not in the list/);
+  assert.equal(cli(['reset', 'garden']).code, 0); assert.ok(typeof look('garden').hat === 'string');
+});

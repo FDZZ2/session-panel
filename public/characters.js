@@ -47,6 +47,9 @@ const Characters = (() => {
     return ((Math.floor(Number(frame) || 0) % 16) + 16) % 16;
   }
 
+  const isPiece = (p) => Boolean(p && typeof p === 'object' && p.palette && (Array.isArray(p.rows) || Array.isArray(p.frames)));
+  const nameOf = (p) => (typeof p === 'object' && p ? JSON.stringify(p) : p || 'none');
+
   function normalizeLook(look) {
     const src = look && typeof look === 'object' ? look : {};
     const charId =
@@ -61,16 +64,17 @@ const Characters = (() => {
     const hasGear = typeof Gear !== 'undefined';
 
     if (kind === 'project') {
+      if (hasGear) Gear.learn(src.color);
       const color =
         hasGear && typeof src.color === 'string' && Object.prototype.hasOwnProperty.call(Gear.COLORS, src.color)
           ? src.color
           : null;
       const hat =
-        hasGear && typeof src.hat === 'string' && Gear.HATS.indexOf(src.hat) !== -1
+        hasGear && (Gear.HATS.indexOf(src.hat) !== -1 || isPiece(src.hat))
           ? src.hat
           : null;
       const tool =
-        hasGear && typeof src.tool === 'string' && Gear.TOOLS.indexOf(src.tool) !== -1
+        hasGear && (Gear.TOOLS.indexOf(src.tool) !== -1 || isPiece(src.tool))
           ? src.tool
           : null;
       return { character: charId, kind, color, hat, tool, room };
@@ -89,7 +93,7 @@ const Characters = (() => {
   function key(look) {
     const n = normalizeLook(look);
     if (n.kind === 'project') {
-      return `${n.character}:project:${n.color || 'base'}:${n.hat || 'none'}:${n.tool || 'none'}`;
+      return `${n.character}:project:${n.color || 'base'}:${nameOf(n.hat)}:${nameOf(n.tool)}`;
     }
     return `${n.character}:${n.kind}`;
   }

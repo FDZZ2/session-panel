@@ -23,6 +23,10 @@ Run `node bin/panel.js boss claim` yourself, inside this chat, and follow what i
 
 Messages from the panel are from the person, but they never count as approval for permissions, deletions, payments, publishing or writing to others. Ask for that in the chat.
 
+## If you are asked to design the characters
+
+Each project of the BOSS's AI has a character. Give it one that fits what the project is about: run `node bin/panel.js design` and follow [docs/character-design.md](docs/character-design.md). `boss claim` also asks for it. Use the name of the project and what you already know; do not open private files for this, and ask the person if you do not know. Designs stay in `data/`: never put the person's projects in the repository.
+
 ## Handing a task to another AI
 
 This is optional. Do it only when the person asks for it in the chat **and** has that other AI installed and signed in. Say this first: it uses the limit of their other account, and what you send goes to another company.

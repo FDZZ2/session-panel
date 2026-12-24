@@ -30,6 +30,9 @@ const HELP = `Session Panel
   boss claim           Run inside a chat: that chat becomes the BOSS
   boss wait|check|reply|release
 
+  design               List your projects and say how to design their characters
+  design preview|save|reset
+
 Address: ${URL}   Another port: set PANEL_PORT`;
 
 const [command = 'help', ...rest] = process.argv.slice(2);
@@ -112,6 +115,7 @@ async function main() {
       if (!(await require('../src/setup/autostart.js').run(names[0] === 'on', { ask, dryRun: flag('--dry-run') }))) process.exitCode = 1;
       return undefined;
     case 'boss': return require('../src/boss-command.js').run(rest);
+    case 'design': return require('../src/design-command.js').run(rest);
     case 'phone': return require('../src/setup/phone.js').run(names[0], { ask });
     case 'help': case '--help': case '-h': return console.log(HELP);
     default: return fail(`Unknown command: ${command}\n\n${HELP}`);
