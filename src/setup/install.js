@@ -81,7 +81,7 @@ function remember(added, removed) {
 // wanted: ids to change (empty = the ones found). ask: async (question) => boolean. Returns true if all went well.
 async function run({ remove = false, wanted = [], dryRun = false, ask, print = console.log }) {
   const ids = wanted.length ? wanted : IDS.filter((id) => (remove ? exists(FILES[id]()) : detected(id)));
-  if (!ids.length) { print(remove ? 'There is nothing to remove.' : 'No AI was found on this computer. Install Claude Code, Codex or Antigravity first, or name one: install codex'); return remove; }
+  if (!ids.length) { print(remove ? 'There is nothing to remove.' : 'No AI was found on this computer. One is enough: install Claude Code, Codex or Antigravity and run this again. If yours is already there, name it: install codex'); return remove; }
   const changes = [];
   let ok = true;
   for (const id of ids) {

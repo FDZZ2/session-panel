@@ -43,6 +43,19 @@ For Claude Code, the panel also looks at the list of open chats in `~/.claude/se
 
 The main AI is the BOSS's. Without a BOSS it is the only one you connected. Each project of the main AI gets a color, a hat, a tool and a room, choosing what is used least, and keeps them in `data/projects.json`. Only a fingerprint of the folder is stored there. Chats outside a project, and the other AIs, use the base character of their AI.
 
+## When one AI calls another
+
+The commands that an AI runs inherit a variable with the id of its chat. If the helper's hook sees the one of a **different** AI, it notes who called it, and the card says so. A helper has nobody in front of it, so when it finishes it never asks for the person's attention.
+
+| Caller | Variable | Documented |
+|---|---|---|
+| Claude Code | `CLAUDE_CODE_SESSION_ID` | Yes |
+| Codex | `CODEX_THREAD_ID` | No |
+| Antigravity | `ANTIGRAVITY_ROOT_CONVERSATION_ID` | No |
+| Gemini CLI | `GEMINI_SESSION_ID` | No |
+
+If a variable is missing, the helper still appears, without the name of its caller.
+
 ## Usage limits
 
 At most every 10 minutes, and only while you look at the panel, it asks the AIs you connected: `claude -p "/usage"`, `agy usage`, and the `account/rateLimits/read` request of `codex app-server`. If an answer ever costs tokens, the panel stops asking until it is restarted. To turn this off, put `"usage": false` in `data/config.json`.

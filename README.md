@@ -8,6 +8,7 @@ See all your AI coding chats at a glance. Every chat is a small animated charact
 - **Three AIs, three characters.** Quill the owl is Claude, Echo is ChatGPT and Dew is Google Antigravity.
 - **A character for each project.** Your main AI gets a different color, hat, tool and room in every project, for good.
 - **A BOSS that you choose.** Tell one chat it is the BOSS and you can write to it from the panel.
+- **One AI is enough.** Connect only the ones you use. The panel shows nothing about the others, and you can add them later with the same command.
 - **Private.** No account, no server on the internet, no tracking and no dependencies. It only needs Node.js.
 
 > This is an independent project. It is not made, endorsed or supported by Anthropic, OpenAI or Google.
@@ -24,6 +25,8 @@ It shows chats from tools that **work on your computer**. It cannot see the norm
 | Google | Gemini CLI | ✓ | ✓ | ✓ | It reads it the next time you talk to it |
 
 A dash means that the tool does not tell anybody about it, so the panel cannot show it. Antigravity reports the questions it asks with its question tool, but not its last answer.
+
+If one AI hands a task to another, the helper appears with its base character, who called it and when it finished.
 
 When nobody works, they rest at the office:
 

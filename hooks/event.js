@@ -13,7 +13,7 @@ const path = require('path');
 const { SESSIONS, BOSS } = require('../src/paths.js');
 const { readJson, writeJson } = require('../src/files.js');
 const { sanitize } = require('../src/sanitize.js');
-const { get } = require('../src/adapters/index.js');
+const { get, callerOf } = require('../src/adapters/index.js');
 
 const adapter = get(process.argv[2]);
 if (!adapter) quit();
@@ -34,7 +34,10 @@ function save(payload) {
   const folder = typeof r.folder === 'string' ? r.folder : '';
   // The project is the folder where the chat began, even if it later moves around.
   const origin = path.join(dir, 'origin.json');
-  if (folder && !readJson(origin)) writeJson(origin, { ts: TS, folder }, 3, 15);
+  if (folder && !readJson(origin)) {
+    const caller = callerOf(adapter.id); // another AI handed it this task
+    writeJson(origin, { ts: TS, folder, ...(caller ? { caller } : {}) }, 3, 15);
+  }
 
   const target = path.join(dir, `${r.type}.json`), previous = readJson(target);
   if (previous && previous.ts > TS) return; // it arrived late

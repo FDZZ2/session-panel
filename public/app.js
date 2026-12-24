@@ -154,8 +154,9 @@
   }
 
   function projectAiLabel(s) {
-    if (s.ai && s.name === s.project) return s.ai; // without a title, the project is already the name
-    return s.ai ? `${s.project} · ${s.ai}` : s.project;
+    const by = s.caller ? ` · called by ${s.caller.name || s.caller.ai}` : '';
+    if (s.ai && s.name === s.project) return s.ai + by; // without a title, the project is already the name
+    return (s.ai ? `${s.project} · ${s.ai}` : s.project) + by;
   }
 
   function leadMetaText(s, now) {
@@ -233,6 +234,7 @@
         Boolean(s.question),
         Boolean(s.limit),
         s.open || null,
+        s.caller || null,
       ]),
     });
   }
@@ -278,7 +280,7 @@
   emptyCanvas.height = Characters.N;
   emptyCanvas.setAttribute('aria-hidden', 'true');
   const emptyTitle = el('h2', null, 'No chats yet');
-  const emptyText = el('p', null, 'Open one in Claude Code, Codex or Antigravity and its character shows up here.');
+  const emptyText = el('p', null, '');
   const checkAgainBtn = el('button', 'button', 'Check again');
   checkAgainBtn.type = 'button';
   checkAgainBtn.addEventListener('click', poll);
@@ -1560,7 +1562,16 @@
           'Basic mode: the panel cannot tell when a chat waits for you. Finish the installation to connect your AIs.'
         );
       }
-      noticeEl.hidden = hooksEnabled;
+      const noChats = !Array.isArray(d.sessions) || d.sessions.length === 0;
+      noticeEl.hidden = hooksEnabled || noChats; // without chats, the start screen says what to do
+      const tools = Array.isArray(d.tools) ? d.tools : [];
+      setText(emptyTitle, hooksEnabled ? 'No chats yet' : 'Connect your first AI');
+      setText(
+        emptyText,
+        hooksEnabled
+          ? `Start a chat in ${tools.join(' or ') || 'your AI'} and its character shows up here.`
+          : 'One is enough: Claude Code, Codex or Antigravity. In the folder of the panel, run: node bin/panel.js install'
+      );
 
       Boss.update(d.boss || null);
 

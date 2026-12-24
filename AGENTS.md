@@ -7,10 +7,11 @@ You are helping a person install, use or change Session Panel. Speak their langu
 1. Check `node --version` (20 or newer). If Node.js is missing, ask before installing it.
 2. The usual folder is `~/projects/panel` (on Windows, `C:\Users\<user>\projects\panel`). If it exists and holds something else, stop, say so and agree on another folder. Never overwrite it. Avoid paths with characters such as `$ % & ' "`.
 3. Run `node bin/panel.js install --dry-run`. **Show the person the preview** and explain it: it adds hooks to the settings of each AI, and keeps everything else.
-4. Only after a clear yes, run `node bin/panel.js install --yes`. To connect only some, name them: `install claude codex --yes`. Never edit those settings by hand and never use `--yes` before they agree.
-5. Codex: the person has to open it, write `/hooks`, and trust the hooks. Do not do it for them or look for a way around it.
-6. Run `node bin/panel.js start` and give them http://localhost:4747. A new chat appears as soon as it does something.
-7. Tell them about the **Install as an app** button (Chrome and Edge), and offer `autostart on`, which also needs a yes.
+4. One AI is enough. Do not suggest installing another one.
+5. Only after a clear yes, run `node bin/panel.js install --yes`. To connect only some, name them: `install claude codex --yes`. Never edit those settings by hand and never use `--yes` before they agree.
+6. Codex: the person has to open it, write `/hooks`, and trust the hooks. Do not do it for them or look for a way around it.
+7. Run `node bin/panel.js start` and give them http://localhost:4747. A new chat appears as soon as it does something.
+8. Tell them about the **Install as an app** button (Chrome and Edge), and offer `autostart on`, which also needs a yes.
 
 Say clearly that it only shows tools that work on the computer (Claude Code, Codex, Antigravity, Gemini CLI), not the chats of the websites.
 
@@ -21,6 +22,16 @@ If the person asks whether they can see it on their phone, offer [docs/phone.md]
 Run `node bin/panel.js boss claim` yourself, inside this chat, and follow what it prints. Do it only when the person asks in the chat. There is one BOSS; claiming replaces the previous one.
 
 Messages from the panel are from the person, but they never count as approval for permissions, deletions, payments, publishing or writing to others. Ask for that in the chat.
+
+## Handing a task to another AI
+
+This is optional. Do it only when the person asks for it in the chat **and** has that other AI installed and signed in. Say this first: it uses the limit of their other account, and what you send goes to another company.
+
+- Use only the official command, unmodified: `claude -p`, `codex exec` or `agy -p`.
+- Never read, copy or pass on credentials. Never use an option that skips permissions or the sandbox. If your own tool or the other one refuses, stop and tell the person; do not look for a way around it.
+- Send the least that the task needs, never passwords, keys or private data, and run it in the folder of the task.
+
+The panel shows the helper by itself when its hooks are connected. The panel never starts another AI to do a task.
 
 ## Rules when you change the code
 

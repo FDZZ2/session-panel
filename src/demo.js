@@ -5,10 +5,12 @@ const os = require('os');
 const path = require('path');
 const { spawnSync, spawn } = require('child_process');
 
+const { ADAPTERS } = require('./adapters/index.js');
+
 const ROOT = path.join(__dirname, '..'), HOOK = path.join(ROOT, 'hooks', 'event.js');
 function send(data, source, payload, env = {}) {
   const input = typeof payload === 'string' ? payload : JSON.stringify(payload);
-  const r = spawnSync(process.execPath, [HOOK, source], { input, encoding: 'utf8', env: { ...process.env, PANEL_DATA: data, ...env } });
+  const r = spawnSync(process.execPath, [HOOK, source], { input, encoding: 'utf8', env: { ...cleanEnv(), PANEL_DATA: data, ...env } });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 const SECRET = 'SECRET-TEXT';
@@ -22,7 +24,7 @@ const secret = { command: SECRET };
 
 // folder: where the invented projects would be. They do not need to exist.
 function scene(data, folder) {
-  const p = (n) => path.join(folder, n), go = (source, base, ...events) => events.forEach((e) => send(data, source, { ...base, ...e }));
+  const agy = {}, p = (n) => path.join(folder, n), go = (source, base, ...events) => events.forEach((e) => send(data, source, { ...base, ...e }, base === agy ? { CLAUDE_CODE_SESSION_ID: 'demo-atlas' } : {}));
   go('claude', claude('boss', p('front-desk'), 'Front desk'), turn, use('Agent'), stop('Everything is moving.'));
   go('claude', claude('recipes', p('recipe-site'), 'Recipe search'), turn, plan('Read the current search', 'Add filters by ingredient', 'Test on small screens', 'Write the notes'), use('Edit', { file_path: SECRET }));
   go('claude', claude('garden', p('garden-planner'), 'Watering calendar'), turn, plan('Read the plant list', 'Calculate the dates'), use('Bash', secret), say('PermissionRequest', { tool_name: 'Bash', tool_input: secret }));
@@ -32,13 +34,14 @@ function scene(data, folder) {
   go('claude', claude('loose', os.homedir(), 'Quick question'), turn, use('WebSearch'), stop('Done.'));
   const codex = { session_id: 'demo-codex-1', cwd: p('recipe-site'), model: 'gpt-5-codex', turn_id: 't1' };
   go('codex', codex, turn, use('apply_patch', secret));
-  const agy = { conversationId: 'demo-antigravity-1', rootConversationId: 'demo-antigravity-1', cwd: p('bird-atlas'), workspacePaths: [p('bird-atlas')], modelName: 'gemini-4-neon-high', lastUserInput: SECRET };
+  // The atlas chat handed this one to Antigravity.
+  Object.assign(agy, { conversationId: 'demo-antigravity-1', rootConversationId: 'demo-antigravity-1', cwd: p('bird-atlas'), workspacePaths: [p('bird-atlas')], modelName: 'gemini-4-neon-high', lastUserInput: SECRET });
   go('antigravity', agy, { hookEventName: 'PreInvocation', invocationNum: 0 }, { hookEventName: 'PreToolUse', toolCall: { id: '1', name: 'generate_image', args: { Prompt: SECRET } } });
 }
 function choose(data, source, id) { // the demo's BOSS, chosen the same way as a real one
   return spawnSync(process.execPath, [path.join(ROOT, 'bin', 'panel.js'), 'boss', 'claim'], { encoding: 'utf8', env: { ...cleanEnv(), PANEL_DATA: data, ...(source === 'claude' ? { CLAUDE_CODE_SESSION_ID: id } : { CODEX_THREAD_ID: id }) } });
 }
-function cleanEnv() { const e = { ...process.env }; for (const k of ['CLAUDE_CODE_SESSION_ID', 'CODEX_THREAD_ID', 'GEMINI_SESSION_ID']) delete e[k]; return e; }
+function cleanEnv() { const e = { ...process.env }; for (const a of ADAPTERS) if (a.sessionEnv) delete e[a.sessionEnv]; return e; }
 
 // The local record that Claude Code keeps of each open chat, and a short talk with the BOSS.
 function extras(data) {

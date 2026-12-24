@@ -1,7 +1,8 @@
 'use strict';
 // Google Antigravity (CLI and app). Hooks: https://antigravity.google/docs/hooks
 // It has no event for permission prompts, for a new message or for closing the chat, and it does not send
-// the last answer. The panel therefore cannot know if a chat waits for a permission or ended with a question.
+// the last answer. ANTIGRAVITY_ROOT_CONVERSATION_ID is set in the commands it runs, but its docs do not list it.
+// The panel therefore cannot know if a chat waits for a permission or ended with a question.
 const os = require('os');
 const path = require('path');
 const { ASK, stepName } = require('./common.js');
@@ -34,4 +35,4 @@ function read(e) {
     command: e.hookEventName === 'PreToolUse' && tool === 'run_command' ? (call.args || {}).CommandLine : undefined,
   };
 }
-module.exports = { id: 'antigravity', name: 'Antigravity', product: 'Antigravity', character: 'dew', sessionEnv: null, wakes: false, home, read, reply: '{}' };
+module.exports = { id: 'antigravity', name: 'Antigravity', product: 'Antigravity', character: 'dew', sessionEnv: 'ANTIGRAVITY_ROOT_CONVERSATION_ID', wakes: false, home, read, reply: '{}' };

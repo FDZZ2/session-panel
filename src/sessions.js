@@ -52,19 +52,33 @@ function sessions(now = Date.now()) {
       if (!s || (!record && a.deleted && a.deleted(id))) continue;
       const project = projectOf(folder), name = sanitize(project.name, 40);
       const title = (record && record.name) || (Object.values(ev).sort((x, y) => y.ts - x.ts).find((e) => e.name) || {}).name;
-      const look = isBoss ? looks.boss(a.character) : a.character === main && project.root ? looks.project(a.character, project.root) : looks.base(a.character);
+      const caller = (!isBoss && ev.origin && ev.origin.caller) || null;
+      if (caller) handed(s);
+      const look = isBoss ? looks.boss(a.character) : a.character === main && project.root && !caller ? looks.project(a.character, project.root) : looks.base(a.character);
       cards.push({
         id: cardId(a.id, id), name: title || (project.root ? name : `${a.product} chat`), project: name, ai: a.name, look, model: modelOf(ev), ...s,
-        ...(isBoss ? { boss: true } : {}), ...(record && record.open ? { open: record.open } : {}), _key: { source: a.id, id },
+        ...(isBoss ? { boss: true } : {}), ...(record && record.open ? { open: record.open } : {}), _key: { source: a.id, id, caller },
       });
       if (!order.has(name)) order.set(name, isBoss ? 0 : 1);
       if (isBoss) order.set(name, 0);
     }
   }
+  // Who handed over each task. If that chat is no longer shown, at least its AI.
+  for (const c of cards) {
+    const k = c._key.caller, by = k && get(k.source);
+    if (!by) continue;
+    const from = cards.find((x) => x._key.source === k.source && x._key.id === k.id);
+    c.caller = { ai: by.name, ...(from ? { id: from.id, name: from.boss ? 'BOSS' : from.name } : {}) };
+  }
   // A fixed place, never by activity: the BOSS's project first, then by project name and by chat.
   cards.sort((a, b) => order.get(a.project) - order.get(b.project) || a.project.localeCompare(b.project) || (a.id < b.id ? -1 : 1));
   const bossCard = cards.find((c) => c.boss) || null;
   return { cards, bossCard, bossRecord: chief ? records.get(chief.source).get(chief.id) || null : null };
+}
+// A chat that another AI started has nobody in front of it: it cannot wait for the person, only finish.
+function handed(s) {
+  if (s.question) { s.state = 'done'; delete s.question; delete s.demoted; }
+  if (s.state === 'done') s.step = 'Finished its task';
 }
 function closed(ev) { return !!ev.exit && Object.entries(ev).every(([k, e]) => k === 'exit' || k === 'seen' || e.ts <= ev.exit.ts); }
 

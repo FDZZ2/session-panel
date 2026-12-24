@@ -11,6 +11,7 @@ const { usage } = require('./usage.js');
 const { sessions, office, bossInfo, markSeen, connected, deleteOld } = require('./sessions.js');
 const boss = require('./boss.js');
 const { load } = require('./config.js');
+const { get } = require('./adapters/index.js');
 
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' };
 const BINARY = new Set(['image/png', 'font/woff2']);
@@ -22,9 +23,9 @@ const COMMAND = `node "${path.join(ROOT, 'bin', 'panel.js')}" boss claim`;
 const INVITE = `You are the BOSS of my Session Panel. Run this command and follow what it prints: ${COMMAND}`;
 
 function overview() {
-  const s = sessions(), info = bossInfo(s);
+  const s = sessions(), info = bossInfo(s), ids = new Set([...(load().connected || []), ...connected().map((a) => a.id)]);
   return {
-    app: 'session-panel', now: Date.now(), hooks: connected().length > 0 || (load().connected || []).length > 0, usage: usage(),
+    app: 'session-panel', now: Date.now(), hooks: ids.size > 0, tools: [...ids].map(get).filter((a) => a && a.home).map((a) => a.product), usage: usage(),
     sessions: s.cards.map(({ _key, ...c }) => c), office: office(s.cards),
     boss: info ? { set: true, ...info, lastReply: boss.lastReply() } : { set: false, invite: INVITE },
   };
