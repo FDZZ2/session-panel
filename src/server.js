@@ -10,6 +10,7 @@ const { allowed, fromPanel } = require('./access.js');
 const { usage } = require('./usage.js');
 const { sessions, office, bossInfo, markSeen, connected, deleteOld } = require('./sessions.js');
 const boss = require('./boss.js');
+const { load } = require('./config.js');
 
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' };
 const BINARY = new Set(['image/png', 'font/woff2']);
@@ -23,7 +24,7 @@ const INVITE = `You are the BOSS of my Session Panel. Run this command and follo
 function overview() {
   const s = sessions(), info = bossInfo(s);
   return {
-    app: 'session-panel', now: Date.now(), hooks: connected().length > 0, usage: usage(),
+    app: 'session-panel', now: Date.now(), hooks: connected().length > 0 || (load().connected || []).length > 0, usage: usage(),
     sessions: s.cards.map(({ _key, ...c }) => c), office: office(s.cards),
     boss: info ? { set: true, ...info, lastReply: boss.lastReply() } : { set: false, invite: INVITE },
   };

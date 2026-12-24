@@ -2,7 +2,7 @@
 
 See all your AI coding chats at a glance. Every chat is a small animated character that works, waits for you, celebrates or sleeps, on a page that lives only on your computer.
 
-![Session Panel with invented chats](docs/panel.png)
+![Session Panel with invented chats: one waits for a permission, others work](docs/panel.png)
 
 - **Know who needs you.** Chats that ask a question or need a permission come first.
 - **Three AIs, three characters.** Quill the owl is Claude, Echo is ChatGPT and Dew is Google Antigravity.
@@ -24,6 +24,10 @@ It shows chats from tools that **work on your computer**. It cannot see the norm
 | Google | Gemini CLI | ✓ | ✓ | ✓ | It reads it the next time you talk to it |
 
 A dash means that the tool does not tell anybody about it, so the panel cannot show it. Antigravity reports the questions it asks with its question tool, but not its last answer.
+
+When nobody works, they rest at the office:
+
+![The office with all the characters](docs/office.png)
 
 ## Install
 
@@ -74,7 +78,7 @@ It opens at http://localhost:4747. Start a new chat and its character appears.
 
 ## Choose the BOSS
 
-Press **Copy** on the empty BOSS place of the panel and paste the text in the chat you prefer. That chat runs one command and puts on a suit.
+Press **Choose your BOSS** in the panel, copy the text and paste it in the chat you prefer. That chat runs one command and puts on a suit.
 
 - Its AI becomes your main AI: its projects get their own characters. The other AIs help with their base character.
 - You can write to it from the panel and get answers and files back.

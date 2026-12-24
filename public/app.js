@@ -154,6 +154,7 @@
   }
 
   function projectAiLabel(s) {
+    if (s.ai && s.name === s.project) return s.ai; // without a title, the project is already the name
     return s.ai ? `${s.project} · ${s.ai}` : s.project;
   }
 
@@ -170,7 +171,7 @@
     const parts = [projectAiLabel(s)];
     const prefix = s.state === 'done' ? 'finished ' : 'idle ';
     if (s.ts) parts.push(`${prefix}${formatTime(s.ts, now)}`);
-    if (s.model !== null && s.model !== undefined) parts.push(nbsp(s.model));
+    if (s.model !== null && s.model !== undefined) parts.push(...s.model.split(' · ').map(nbsp));
     return parts.join(' · ');
   }
 
