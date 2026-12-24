@@ -112,3 +112,21 @@ test('starting with the computer', (t) => {
   assert.match(entry('darwin', '/Users/x', '/usr/bin/node', '/Users/x/a&b/panel.js').text, /<string>\/Users\/x\/a&amp;b\/panel\.js<\/string>/);
   assert.match(entry('linux', '/home/x', '/usr/bin/node', '/home/x/my panel/panel.js').text, /Exec="\/usr\/bin\/node" "\/home\/x\/my panel\/panel\.js" start/);
 });
+
+test('installing puts an icon on the desktop, and uninstalling takes only that one away', (t) => {
+  const s = setup(t), desk = path.join(s.d, 'Desktop'), all = () => fs.readdirSync(desk); s.put(s.file.claude, '{}'); fs.mkdirSync(desk);
+  assert.match(s.run('install', '--dry-run').out, /icon on the desktop/); assert.deepEqual(all(), []);
+  assert.equal(s.run('install').code, 1); assert.deepEqual(all(), []);
+  assert.equal(s.run('install', '--yes', '--no-desktop').code, 0); assert.deepEqual(all(), []);
+  let r = s.run('install', '--yes');
+  assert.equal(r.code, 0, r.out); assert.match(r.out, /is on the desktop/); assert.equal(all().length, 1); assert.match(all()[0], /^Session Panel\.(lnk|app|desktop)$/);
+  assert.doesNotMatch(s.run('install', '--yes').out, /icon/, 'nothing to do the second time');
+  assert.equal(s.run('uninstall', 'codex', '--yes').code, 0); assert.equal(all().length, 1);
+  assert.equal(s.run('uninstall', '--yes').code, 0); assert.deepEqual(all(), []);
+
+  const other = path.join(desk, process.platform === 'win32' ? 'Session Panel.lnk' : process.platform === 'darwin' ? 'Session Panel.app' : 'Session Panel.desktop');
+  fs.writeFileSync(other, 'of the browser');
+  r = s.run('install', '--yes'); assert.equal(r.code, 0); assert.match(r.out, /something else/);
+  s.run('desktop', 'on', '--yes'); s.run('desktop', 'off', '--yes'); s.run('uninstall', '--yes');
+  assert.equal(s.read(other), 'of the browser');
+});

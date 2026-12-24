@@ -6,12 +6,12 @@ You are helping a person install, use or change Session Panel. Speak their langu
 
 1. Check `node --version` (20 or newer). If Node.js is missing, ask before installing it.
 2. The usual folder is `~/projects/panel` (on Windows, `C:\Users\<user>\projects\panel`). If it exists and holds something else, stop, say so and agree on another folder. Never overwrite it. Avoid paths with characters such as `$ % & ' "`.
-3. Run `node bin/panel.js install --dry-run`. **Show the person the preview** and explain it: it adds hooks to the settings of each AI, and keeps everything else.
+3. Run `node bin/panel.js install --dry-run`. **Show the person the preview** and explain it: it adds hooks to the settings of each AI, and keeps everything else. It also puts an icon of the panel on the desktop; if they do not want it, add `--no-desktop`.
 4. One AI is enough. Do not suggest installing another one.
 5. Only after a clear yes, run `node bin/panel.js install --yes`. To connect only some, name them: `install claude codex --yes`. Never edit those settings by hand and never use `--yes` before they agree.
 6. Codex: the person has to open it, write `/hooks`, and trust the hooks. Do not do it for them or look for a way around it.
 7. Run `node bin/panel.js start` and give them http://localhost:4747. A new chat appears as soon as it does something.
-8. Tell them about the **Install as an app** button (Chrome and Edge), and offer `autostart on`, which also needs a yes.
+8. Tell them that **Session Panel** on the desktop starts the panel and opens it in its own window. If the panel was already installed without the icon, offer `desktop on`. Also offer `autostart on`. Both need a yes.
 
 Say clearly that it only shows tools that work on the computer (Claude Code, Codex, Antigravity, Gemini CLI), not the chats of the websites.
 

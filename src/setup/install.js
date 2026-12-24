@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { CHANGES } = require('./hooks.js');
+const Desktop = require('./desktop.js');
 const { get } = require('../adapters/index.js');
 const { find } = require('../programs.js');
 const config = require('../config.js');
@@ -79,7 +80,7 @@ function remember(added, removed) {
 }
 
 // wanted: ids to change (empty = the ones found). ask: async (question) => boolean. Returns true if all went well.
-async function run({ remove = false, wanted = [], dryRun = false, ask, print = console.log }) {
+async function run({ remove = false, wanted = [], dryRun = false, desktop = true, ask, print = console.log }) {
   const ids = wanted.length ? wanted : IDS.filter((id) => (remove ? exists(FILES[id]()) : detected(id)));
   if (!ids.length) { print(remove ? 'There is nothing to remove.' : 'No AI was found on this computer. One is enough: install Claude Code, Codex or Antigravity and run this again. If yours is already there, name it: install codex'); return remove; }
   const changes = [];
@@ -92,12 +93,21 @@ async function run({ remove = false, wanted = [], dryRun = false, ask, print = c
       if (c.same && remove && !dryRun) remember([], [id]);
     } catch (e) { ok = false; print(`${get(id).product}: ${e.message}`); }
   }
-  if (!changes.length) return ok;
+  // The icon on the desktop goes with the installation, and leaves when everything is disconnected.
+  let icon = null;
+  if (ids.length && (remove ? !wanted.length : desktop)) try {
+    const l = Desktop.look();
+    if (remove ? l.state === 'same' || l.state === 'old' : l.state === 'missing' || l.state === 'old') icon = l.file;
+    if (!remove && l.state === 'other') print(`On the desktop there is already something else called Session Panel. It is left as it is: ${l.file}`);
+  } catch { /* the panel works the same without it */ }
+  if (!changes.length && !icon) return ok;
   for (const c of changes) print(`\n${c.name}\n${c.file}${c.before === null ? '  (new file)' : ''}\n${diff(c.before, c.after)}`);
-  print(remove ? '\nThis removes only the lines of the panel.' : '\nThese lines tell each AI to run hooks/event.js when something happens in a chat. It saves the state on this computer and sends nothing out.');
-  print('A backup of each existing file is made first.');
+  if (changes.length) print(remove ? '\nThis removes only the lines of the panel.' : '\nThese lines tell each AI to run hooks/event.js when something happens in a chat. It saves the state on this computer and sends nothing out.');
+  if (changes.length) print('A backup of each existing file is made first.');
+  if (icon) print(remove ? `\nThe icon on the desktop would be deleted:\n${icon}` : `\nAnd an icon on the desktop, which starts the panel and opens it in its own window:\n${icon}`);
   if (dryRun) { print('\nThis was only a preview. Nothing was changed.'); return ok; }
-  if (!(await ask(`\nChange ${changes.length === 1 ? 'this file' : `these ${changes.length} files`}?`))) { print('Nothing was changed.'); return false; }
+  const what = [changes.length && `change ${changes.length === 1 ? 'this file' : `these ${changes.length} files`}`, icon && `${remove ? 'delete' : 'create'} the icon`].filter(Boolean).join(' and ');
+  if (!(await ask(`\n${what[0].toUpperCase()}${what.slice(1)}?`))) { print('Nothing was changed.'); return false; }
   const changed = [];
   for (const c of changes) {
     try {
@@ -108,6 +118,10 @@ async function run({ remove = false, wanted = [], dryRun = false, ask, print = c
     } catch (e) { ok = false; print(`${c.name}: it was not changed. ${e.message}`); }
   }
   if (changed.length) remember(remove ? [] : changed, remove ? changed : []);
+  if (icon) try {
+    if (remove) Desktop.remove(icon); else Desktop.create(icon);
+    print(remove ? 'The icon was deleted.' : 'Session Panel is on the desktop: open it from there.');
+  } catch (e) { print(`The icon was not ${remove ? 'deleted' : 'created'}, but the rest is done. ${e.message}`); }
   if (!remove && changed.length) print('\nStart a new chat (or restart the open ones) to see it in the panel.');
   return ok;
 }

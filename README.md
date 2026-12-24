@@ -72,19 +72,19 @@ It shows you what it is going to change, waits for your yes and gives you the ad
 
    To choose, name them: `install claude codex antigravity gemini`.
 
+   It also puts **Session Panel** on your desktop, unless you add `--no-desktop`.
+
 4. **Only for Codex:** open it, write `/hooks`, and review and trust the hooks of the panel. Codex skips them until you do.
 
-5. Start the panel:
+5. Open **Session Panel** from your desktop. Without the icon, use `node bin/panel.js start`.
 
-   ```sh
-   node bin/panel.js start
-   ```
-
-It opens at http://localhost:4747. Start a new chat and its character appears.
+The address is http://localhost:4747. Start a new chat and its character appears.
 
 ### After installing
 
-**As an app:** in Chrome or Edge, press **Install as an app** at the bottom of the panel. It gets its own window and icon. The panel still has to be running.
+**As an app:** the icon on your desktop starts the panel if it is not running and opens it in its own window, with Edge or Chrome. With other browsers it opens as a normal page. On Linux, the desktop may ask you to allow the icon the first time.
+
+Your browser can also install it, with **Install as an app** at the bottom of the panel. That one needs the panel to be running already.
 
 **Start it with your computer (optional):** `node bin/panel.js autostart on`
 
@@ -106,6 +106,7 @@ Press **Choose your BOSS** in the panel, copy the text and paste it in the chat 
 | `node bin/panel.js demo` | Show it with invented chats |
 | `node bin/panel.js install` / `uninstall` | Connect or disconnect your AIs (`--dry-run` only shows the change) |
 | `node bin/panel.js autostart on` / `off` | Start it when you sign in, or not |
+| `node bin/panel.js desktop on` / `off` | Create or delete the icon on the desktop |
 
 `PANEL_PORT` changes the port.
 
@@ -131,13 +132,13 @@ node bin/panel.js autostart off
 node bin/panel.js stop
 ```
 
-Then delete the folder. If you installed the app, remove it from its own menu.
+The first one also deletes the icon on the desktop. Then delete the folder. If you installed the app from the browser, remove it from its own menu.
 
 ## If something does not work
 
 - **No characters:** run `node bin/panel.js status`, and start a *new* chat after installing. In Codex, check `/hooks`.
 - **"Another program is using port 4747":** choose another port with `PANEL_PORT`.
-- **You moved the folder:** run `install` again so that the settings point to the new place.
+- **You moved the folder:** run `install` again so that the settings and the icon point to the new place.
 - **No usage bar:** the tool is not signed in, or it did not give a number. The panel never makes one up.
 
 ## License

@@ -23,6 +23,7 @@ If the panel is off, the hooks still save the state. If a hook fails, the chat g
 | `src/usage.js` | Usage limits |
 | `src/designs.js`, `src/design-command.js`, `src/draw.js` | Designed characters: checks, command and preview |
 | `src/reminder.js` | The note for the BOSS about projects without a design |
+| `src/setup/desktop.js` | The icon on the desktop. It opens `panel app`: Edge or Chrome with `--app` |
 | `src/titles.js` | Titles of the Codex chats |
 | `src/server.js`, `src/access.js` | Server and who may use it |
 | `src/setup/` | Installer, start with the computer |

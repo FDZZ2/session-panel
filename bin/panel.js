@@ -16,16 +16,19 @@ const PORT = Number(process.env.PANEL_PORT) || 4747, URL = `http://localhost:${P
 const HELP = `Session Panel
 
   start [--no-open]    Start the panel in the background and open it
+  app                  The same, in a window of its own (Edge or Chrome)
   stop                 Stop it
   status               Say if it is running and which AIs are connected
   serve                Run it in this window (Ctrl+C stops it)
   demo                 Show it with invented chats, without touching anything of yours
 
-  install [ai ...]     Connect your AIs: claude, codex, antigravity, gemini
+  install [ai ...]     Connect your AIs (claude, codex, antigravity, gemini) and put the panel on the desktop
   uninstall [ai ...]   Disconnect them
       --dry-run        Only show what would change
+      --no-desktop     Without the icon on the desktop
       --yes            Do not ask (use it only after reading the preview)
   autostart on|off     Start the panel when you sign in
+  desktop on|off       The icon on the desktop
 
   boss claim           Run inside a chat: that chat becomes the BOSS
   boss wait|check|reply|release
@@ -47,11 +50,13 @@ const ping = (port = PORT) => new Promise((done) => {
 });
 const pidFile = path.join(DATA, `server-${PORT}.json`);
 
-function openBrowser() {
+function openBrowser(own) {
+  const app = own && require('../src/setup/desktop.js').browser();
+  if (app) try { return spawn(app.file, [...app.args, `--app=${URL}`], { detached: true, stdio: 'ignore' }).on('error', () => openBrowser()).unref(); } catch { /* the usual browser */ }
   const [file, args] = process.platform === 'win32' ? ['rundll32.exe', ['url.dll,FileProtocolHandler', URL]] : process.platform === 'darwin' ? ['open', [URL]] : ['xdg-open', [URL]];
   try { spawn(file, args, { detached: true, stdio: 'ignore' }).on('error', () => {}).unref(); } catch { /* the address is printed anyway */ }
 }
-async function start() {
+async function start(own = false) {
   const now = await ping();
   if (now && now.other) return fail(`Another program is using port ${PORT}. Choose another one with PANEL_PORT.`);
   if (!now) {
@@ -65,7 +70,7 @@ async function start() {
     if (!up || up.other) return fail(`It did not start. The reason may be in ${file}`);
   }
   console.log(`${now ? 'It was already running' : 'Running'}: ${URL}`);
-  if (!flag('--no-open')) openBrowser();
+  if (!flag('--no-open')) openBrowser(own);
 }
 async function stop() {
   const now = await ping(), saved = readJson(pidFile);
@@ -99,20 +104,21 @@ async function setup(remove) {
   const { run, IDS } = require('../src/setup/install.js');
   const bad = names.filter((n) => !IDS.includes(n));
   if (bad.length) return fail(`Unknown AI: ${bad.join(', ')}. Use: ${IDS.join(', ')}`);
-  if (!(await run({ remove, wanted: names, dryRun: flag('--dry-run'), ask }))) process.exitCode = 1;
+  if (!(await run({ remove, wanted: names, dryRun: flag('--dry-run'), desktop: !flag('--no-desktop'), ask }))) process.exitCode = 1;
 }
 async function main() {
   switch (command) {
     case 'start': return start();
+    case 'app': return start(true);
     case 'stop': return stop();
     case 'status': return status();
     case 'serve': return serve();
     case 'demo': return require('../src/demo.js').run();
     case 'install': return setup(false);
     case 'uninstall': return setup(true);
-    case 'autostart':
-      if (!['on', 'off'].includes(names[0])) return fail('Use: autostart on, or autostart off');
-      if (!(await require('../src/setup/autostart.js').run(names[0] === 'on', { ask, dryRun: flag('--dry-run') }))) process.exitCode = 1;
+    case 'autostart': case 'desktop':
+      if (!['on', 'off'].includes(names[0])) return fail(`Use: ${command} on, or ${command} off`);
+      if (!(await require(`../src/setup/${command}.js`).run(names[0] === 'on', { ask, dryRun: flag('--dry-run') }))) process.exitCode = 1;
       return undefined;
     case 'boss': return require('../src/boss-command.js').run(rest);
     case 'design': return require('../src/design-command.js').run(rest);
