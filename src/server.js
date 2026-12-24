@@ -8,13 +8,13 @@ const path = require('path');
 const { PUBLIC, ROOT } = require('./paths.js');
 const { allowed, fromPanel } = require('./access.js');
 const { usage } = require('./usage.js');
-const { sessions, office, bossInfo, markSeen, connected, deleteOld } = require('./sessions.js');
+const { sessions, bossInfo, markSeen, connected, deleteOld } = require('./sessions.js');
 const boss = require('./boss.js');
 const { load } = require('./config.js');
 const { get } = require('./adapters/index.js');
 
-const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' };
-const BINARY = new Set(['image/png', 'font/woff2']);
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.woff': 'font/woff' };
+const BINARY = new Set(['image/png', 'font/woff']);
 const HEADERS = {
   'Content-Security-Policy': "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cross-Origin-Resource-Policy': 'same-origin', 'Cache-Control': 'no-store',
@@ -26,7 +26,7 @@ function overview() {
   const s = sessions(), info = bossInfo(s), ids = new Set([...(load().connected || []), ...connected().map((a) => a.id)]);
   return {
     app: 'session-panel', now: Date.now(), hooks: ids.size > 0, tools: [...ids].map(get).filter((a) => a && a.home).map((a) => a.product), usage: usage(),
-    sessions: s.cards.map(({ _key, ...c }) => c), office: office(s.cards),
+    sessions: s.cards.map(({ _key, ...c }) => c),
     boss: info ? { set: true, ...info, lastReply: boss.lastReply() } : { set: false, invite: INVITE },
   };
 }
@@ -51,7 +51,7 @@ function readBody(req, max, done) {
 
 const server = http.createServer((req, res) => {
   const reply = (code, type, body) => {
-    res.writeHead(code, { ...HEADERS, 'Content-Type': BINARY.has(type) ? type : `${type}; charset=utf-8`, ...(type === 'font/woff2' ? { 'Cache-Control': 'max-age=604800' } : {}) });
+    res.writeHead(code, { ...HEADERS, 'Content-Type': BINARY.has(type) ? type : `${type}; charset=utf-8`, ...(type === 'font/woff' ? { 'Cache-Control': 'max-age=604800' } : {}) });
     res.end(req.method === 'HEAD' ? undefined : body);
   };
   const json = (code, o) => reply(code, 'application/json', JSON.stringify(o));

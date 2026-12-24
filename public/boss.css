@@ -12,53 +12,12 @@
   border: 0;
 }
 
-/* Floating button to open BOSS */
-.boss-open {
-  position: fixed;
-  right: calc(1rem + env(safe-area-inset-right));
-  bottom: calc(1rem + env(safe-area-inset-bottom));
-  z-index: 40;
-  min-height: 2.75rem;
-  min-width: 2.75rem;
-  padding: 0.375rem 1rem 0.375rem 0.625rem;
-  border-radius: 999px;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  background: var(--card);
-  color: var(--ink);
-  border: 1px solid var(--hairline-strong);
-  box-shadow: var(--shadow-active);
-  font: 600 0.9375rem/1.2 var(--font-display);
-  cursor: pointer;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-  transform: translateY(0);
-  transition: transform 150ms var(--ease-out);
-}
-.boss-open canvas {
-  width: 2rem;
-  height: 2rem;
-  display: block;
-  image-rendering: pixelated;
-  flex-shrink: 0;
-  pointer-events: none;
-}
-.boss-open:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 3px;
-}
-@media (hover: hover) {
-  .boss-open:hover {
-    transform: translateY(-2px);
-  }
-}
-@media (min-width: 900px) {
-  .boss-open {
-    right: max(1.5rem, env(safe-area-inset-right));
-    bottom: max(1.5rem, env(safe-area-inset-bottom));
-  }
-}
+/* Portrait of the BOSS in the office: opens the whole chat */
+.boss-open { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; min-width: 80px; padding: 0 0 4px; border: 0; border-radius: 8px; background: none; color: inherit; font: 400 1rem/1.1 var(--font-display); cursor: pointer; }
+.boss-open canvas { width: 80px; height: 80px; margin: -6px 0; image-rendering: pixelated; pointer-events: none; }
+.boss-open > span:not(.boss-dot) { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.boss-open .boss-dot { position: absolute; top: 4px; right: 4px; }
+@media (max-width: 1099px) { .boss-open { min-width: 56px; } .boss-open canvas { width: 80px; height: 80px; margin: -8px -12px; } }
 
 /* Unread reply dot */
 .boss-dot {
@@ -182,12 +141,12 @@
 }
 .boss-title {
   margin: 0;
-  font: 600 1.125rem/1.2 var(--font-display);
+  font: 400 1.125rem/1.2 var(--font-display);
   color: var(--ink);
 }
 .boss-status {
   margin: 0.125rem 0 0;
-  font-size: 0.8125rem;
+  font-size: 1rem;
   line-height: 1.3;
   color: var(--secondary);
   overflow-wrap: break-word;
@@ -200,7 +159,7 @@
   border-radius: 0.5rem;
   background: transparent;
   color: var(--ink);
-  font: 500 0.875rem/1.2 var(--font-body);
+  font: 400 0.875rem/1.2 var(--font-body);
   cursor: pointer;
   flex-shrink: 0;
   touch-action: manipulation;
@@ -224,7 +183,7 @@
   border-radius: 0.5rem;
   color: var(--ink);
   text-decoration: none;
-  font: 500 0.875rem/1.2 var(--font-body);
+  font: 400 0.875rem/1.2 var(--font-body);
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
@@ -256,7 +215,7 @@
 }
 .boss-setup-text {
   margin: 0;
-  font-size: 0.9375rem;
+  font-size: 1rem;
   line-height: 1.5;
   color: var(--ink);
   max-width: 44ch;
@@ -301,7 +260,7 @@
   flex-shrink: 0;
   margin: 0;
   padding: 0.625rem calc(0.875rem + env(safe-area-inset-right)) 0.625rem calc(0.875rem + env(safe-area-inset-left));
-  font-size: 0.8125rem;
+  font-size: 1rem;
   line-height: 1.35;
   background: var(--card);
   color: var(--secondary);
@@ -394,12 +353,12 @@
 .boss-empty-title,
 .boss-forbidden-title {
   margin: 0;
-  font: 600 1.125rem/1.25 var(--font-display);
+  font: 400 1.125rem/1.25 var(--font-display);
   color: var(--ink);
 }
 .boss-empty-text {
   margin: 0;
-  font-size: 0.9375rem;
+  font-size: 1rem;
   line-height: 1.45;
   color: var(--secondary);
 }
@@ -407,8 +366,8 @@
 /* Day separator */
 .boss-sep {
   align-self: center;
-  font-size: 0.75rem;
-  font-weight: 500;
+  font-size: 0.875rem;
+  font-weight: 400;
   line-height: 1.2;
   color: var(--secondary);
   padding: 0.25rem 0.625rem;
@@ -472,7 +431,7 @@
 }
 .boss-meta {
   margin: 0;
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   line-height: 1.3;
   color: var(--secondary);
   font-variant-numeric: tabular-nums;
@@ -508,13 +467,13 @@
 }
 .boss-file-name {
   font-size: 0.875rem;
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1.3;
   color: var(--ink);
   overflow-wrap: anywhere;
 }
 .boss-file-size {
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   line-height: 1.25;
   color: var(--secondary);
   font-variant-numeric: tabular-nums;
@@ -535,7 +494,7 @@
   color: var(--ink);
   text-decoration: none;
   font-size: 0.875rem;
-  font-weight: 500;
+  font-weight: 400;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
@@ -575,7 +534,7 @@
   border: 1px solid var(--hairline-strong);
   background: var(--ink);
   color: var(--bg);
-  font: 500 0.875rem/1.2 var(--font-body);
+  font: 400 0.875rem/1.2 var(--font-body);
   box-shadow: var(--shadow-active);
   cursor: pointer;
   z-index: 5;
@@ -605,10 +564,10 @@
 }
 .boss-send-error {
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: 1rem;
   line-height: 1.35;
   color: var(--limit-red);
-  font-weight: 500;
+  font-weight: 400;
 }
 .boss-form {
   display: flex;
@@ -645,7 +604,7 @@
   border-radius: 0.75rem;
   background: var(--ink);
   color: var(--bg);
-  font: 500 0.9375rem/1.2 var(--font-body);
+  font: 400 0.9375rem/1.2 var(--font-body);
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
@@ -666,7 +625,7 @@
 }
 .boss-note {
   margin: 0;
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   line-height: 1.35;
   color: var(--secondary);
 }

@@ -26,6 +26,13 @@ const Boss = (() => {
   let buttonLabelEl = null;
   let dotEl = null;
   let onSeen = null;
+  let onResize = null;
+  let lastSaid = null; // the reply shown in the office
+  let sentText = '';
+  let sentTs = 0;
+  let replyTs = null;
+  const clock = () => Date.now();
+  let isLive = false; // its AI has it open
 
   let dialog = null;
   let titleEl = null;
@@ -877,35 +884,19 @@ const Boss = (() => {
     sendErrorEl.hidden = true;
 
     try {
-      const res = await fetch('api/boss', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text }),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
-      if (res.status === 403) {
-        showForbidden();
+      const problem = await post(text);
+      if (problem) {
+        showSendError(problem);
         return;
       }
-      if (res.ok) {
-        inputEl.value = '';
-        draft = '';
-        adjustInputHeight();
-        scrollToBottom = true;
-        poll();
-        return;
-      }
-      if (res.status === 400) {
-        showSendError('Write a message before sending.');
-      } else if (res.status === 413) {
-        showSendError('The message is too long.');
-      } else if (res.status === 429) {
-        showSendError('Too many messages in a row. Wait a minute.');
-      } else {
-        showSendError('Could not send. Try again.');
-      }
-    } catch {
-      showSendError('Cannot reach the panel.');
+      inputEl.value = '';
+      draft = '';
+      sentText = text;
+      sentTs = clock();
+      showTalk();
+      adjustInputHeight();
+      scrollToBottom = true;
+      poll();
     } finally {
       sending = false;
       sendBtn.disabled = false;
@@ -1210,6 +1201,65 @@ const Boss = (() => {
     document.body.appendChild(dialog);
   }
 
+  /* The short talk in the office: the last reply and a box to write. The whole chat opens from the portrait. */
+  const talk = (id) => document.getElementById(id);
+  function say(text) {
+    if (talk('talk-text').textContent !== text) talk('talk-text').textContent = text;
+  }
+  function showTalk() {
+    const box = talk('talk'), was = box.hidden;
+    box.hidden = mode === 'none';
+    talk('talk-form').hidden = mode !== 'chat';
+    if (mode === 'setup') say('Choose the chat you want to write to from here');
+    else if (mode === 'chat') {
+      if (waits) say(waitingMessage());
+      else if (sentText) say(`You: ${sentText}`);
+      else say(lastSaid || (isLive ? 'Ready when you are' : 'The BOSS is not in. Your message will wait'));
+    }
+    if (was !== box.hidden && onResize) onResize();
+  }
+  async function loadReply(ts) {
+    if (ts === replyTs) return;
+    replyTs = ts;
+    try {
+      const res = await fetch('api/boss', { cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT_MS) });
+      if (!res.ok) throw new Error(String(res.status));
+      const last = ((await res.json()).messages || []).filter((m) => m.from === 'boss' && m.text).pop();
+      lastSaid = last ? last.text : null;
+      if (last && sentText && last.ts > sentTs) sentText = '';
+      showTalk();
+    } catch {
+      replyTs = null; // again on the next round
+    }
+  }
+  function initTalk() {
+    const input = talk('talk-input'), button = talk('talk-send');
+    talk('talk-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (!text || button.disabled) { input.focus(); return; }
+      button.disabled = true;
+      const problem = await post(text);
+      button.disabled = false;
+      if (problem) { say(problem); return; }
+      input.value = '';
+      sentText = text;
+      sentTs = clock();
+      showTalk();
+      if (onSeen) onSeen();
+    });
+  }
+  // Sends a message. Returns what went wrong, or an empty text.
+  async function post(text) {
+    try {
+      const res = await fetch('api/boss', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }), signal: AbortSignal.timeout(TIMEOUT_MS) });
+      if (res.ok) return '';
+      return { 400: 'Write a message before sending.', 403: 'Only the owner of this panel can use this chat.', 413: 'The message is too long.', 429: 'Too many messages in a row. Wait a minute.' }[res.status] || 'Could not send. Try again.';
+    } catch {
+      return 'Cannot reach the panel.';
+    }
+  }
+
   function init(options) {
     if (initialized) return;
     initialized = true;
@@ -1217,6 +1267,8 @@ const Boss = (() => {
     const opts = options || {};
     buttonRef = opts.button || null;
     onSeen = typeof opts.onSeen === 'function' ? opts.onSeen : null;
+    onResize = typeof opts.onResize === 'function' ? opts.onResize : null;
+    initTalk();
 
     if (buttonRef) {
       buttonCanvas = buttonRef.querySelector('canvas');
@@ -1256,6 +1308,7 @@ const Boss = (() => {
       updateWaiting(null, null);
       updateDot(false);
       if (buttonRef) buttonRef.hidden = true;
+      showTalk();
       if (isOpen()) close();
       return;
     }
@@ -1282,6 +1335,7 @@ const Boss = (() => {
       } else {
         applyModeView();
       }
+      showTalk();
       return;
     }
 
@@ -1322,6 +1376,10 @@ const Boss = (() => {
       syncDialogCharacter();
     }
 
+    isLive = Boolean(bossData.live);
+    showTalk();
+    loadReply(Number(bossData.lastReply) || 0);
+
     const ts = Number(bossData.lastReply);
     if (!Number.isFinite(ts) || ts <= 0) {
       updateDot(false);
@@ -1337,9 +1395,5 @@ const Boss = (() => {
     }
   }
 
-  function hasDraft() {
-    return draft.trim().length > 0;
-  }
-
-  return { init, update, hasDraft };
+  return { init, update };
 })();

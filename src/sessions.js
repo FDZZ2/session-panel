@@ -82,17 +82,6 @@ function handed(s) {
 }
 function closed(ev) { return !!ev.exit && Object.entries(ev).every(([k, e]) => k === 'exit' || k === 'seen' || e.ts <= ev.exit.ts); }
 
-// Up to 12 characters for the office: the BOSS, the ones in use, the helpers and then older projects.
-function office(cards) {
-  const main = mainCharacter(), chief = boss.current(), all = [];
-  if (chief && get(chief.source)) all.push(looks.boss(get(chief.source).character));
-  const helpers = connected().map((a) => a.character).filter((c) => c !== main).map(looks.base);
-  all.push(...helpers, ...cards.map((c) => c.look));
-  if (main) all.push(...looks.recent(main, 12), looks.base(main));
-  const seen = new Set();
-  return all.filter((l) => { const k = JSON.stringify(l); return seen.has(k) ? false : seen.add(k); }).slice(0, 12);
-}
-
 // What the BOSS is waiting for. It is answered in its own chat, never from the panel.
 function bossInfo({ bossCard, bossRecord }) {
   const chief = boss.current();
@@ -125,4 +114,4 @@ function deleteOld(now = Date.now()) {
     try { if (now - fs.statSync(dir).mtimeMs > 7 * 864e5) fs.rmSync(dir, { recursive: true, force: true }); } catch { /* in use */ }
   }
 }
-module.exports = { sessions, office, bossInfo, markSeen, connected, deleteOld, cardId };
+module.exports = { sessions, bossInfo, markSeen, connected, deleteOld, cardId };

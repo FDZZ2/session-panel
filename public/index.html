@@ -3,35 +3,52 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f6f7f7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#131516" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f8f9f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171a1b" media="(prefers-color-scheme: dark)">
 <title>Session Panel</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="app.webmanifest">
-<link rel="preload" href="familjen.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="publicsans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="pixelify.woff" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="tektur.woff" as="font" type="font/woff" crossorigin>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="boss.css">
 </head>
 <body>
-<div id="app" class="page">
-  <p id="sr-summary" class="sr-only" aria-live="polite"></p>
-  <div id="notice" class="notice" role="status" hidden>
-    <span id="notice-text"></span>
-    <button id="retry" type="button" class="button" hidden>Retry</button>
-  </div>
-  <main id="content" class="content">
-    <section class="group group-calm" aria-label="Summary">
-      <div class="lead-calm">
-        <h1 class="lead-title">Looking for sessions…</h1>
-      </div>
-    </section>
-  </main>
-  <aside id="usage" class="usage-block" aria-label="Usage limits" hidden></aside>
-  <button id="install-app" type="button" class="button" hidden>Install as an app</button>
+<p id="sr-summary" class="sr-only" aria-live="polite"></p>
+<header class="bar">
+  <strong class="brand">Session Panel</strong>
+  <p id="counts" class="counts"></p>
+  <section id="usage" class="usage" aria-label="Usage limits" hidden></section>
+</header>
+<div id="notice" class="notice" role="status" hidden>
+  <span id="notice-text"></span>
+  <button id="retry" type="button" class="button" hidden>Retry</button>
 </div>
-<button id="open-boss" type="button" class="boss-open" aria-label="BOSS" hidden><canvas width="40" height="40" aria-hidden="true"></canvas><span>BOSS</span></button>
+<main class="room">
+  <section id="stage" class="stage" aria-label="Office">
+    <canvas id="office" aria-hidden="true"></canvas>
+    <div class="headline">
+      <h1><span id="title">Opening the office…</span><span id="title-end"></span></h1>
+      <p id="subtitle"></p>
+    </div>
+    <div id="people"></div>
+    <div id="talk" class="talk" hidden>
+      <button id="open-boss" type="button" class="boss-open" aria-label="BOSS" hidden><canvas width="40" height="40" aria-hidden="true"></canvas><span>BOSS</span></button>
+      <div class="talk-body">
+        <p id="talk-text" class="talk-text" aria-live="polite"></p>
+        <form id="talk-form" class="talk-form">
+          <input id="talk-input" type="text" maxlength="4000" autocomplete="off" enterkeyhint="send" placeholder="Write a message" aria-label="Message for the BOSS">
+          <button id="talk-send" type="submit" class="button button-main">Send</button>
+        </form>
+      </div>
+    </div>
+  </section>
+  <section id="desk" class="desk" aria-label="Chats">
+    <div id="lists"></div>
+    <button id="install-app" type="button" class="button install" hidden>Install as an app</button>
+  </section>
+</main>
 <noscript class="noscript">This panel needs JavaScript.</noscript>
 <script src="gear.js"></script>
 <script src="echo.js"></script>
@@ -42,7 +59,6 @@
 <script src="office.js"></script>
 <script src="boss.js"></script>
 <script src="app.js"></script>
-<script src="peek.js"></script>
 <script src="pwa.js"></script>
 </body>
 </html>

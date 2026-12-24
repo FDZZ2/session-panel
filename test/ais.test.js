@@ -47,7 +47,6 @@ for (const [ai, a] of Object.entries(AIS)) {
     assert.deepEqual(o.sessions.map((s) => s.state).sort(), ['done', 'working']);
     assert.ok(o.sessions.every((s) => s.look.character === a.character && s.look.kind === 'project'), 'every project gets its redesign');
     assert.notEqual(o.sessions[0].look.color, o.sessions[1].look.color);
-    assert.ok(o.office.every((l) => l.character === a.character), 'only its characters are at the office');
 
     const claim = c.node([PANEL, 'boss', 'claim'], { [a.env]: 'chat-one' });
     assert.equal(claim.code, 0, claim.out);

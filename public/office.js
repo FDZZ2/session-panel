@@ -1,1038 +1,722 @@
 'use strict';
-// Pixel-art break room shown when all sessions have finished.
-// 100% deterministic drawing: identical arguments produce the exact same image.
-// No Math.random, no Date, no gradients, no glow or blur.
-window.Office = (() => {
-  const SPRITE = 40;
-
-  // Flat, soft, slightly muted palettes so characters stand out.
+// Modern cutaway pixel-art office scene.
+// Pure layout in plan(); cached static background + lightweight animated paint().
+const Office = (() => {
+  // Hue-shifted warm palette ramps (calmer than the characters).
   const PAL = {
     light: {
-      wall: '#dde3df',
-      stripe: '#d4dcd7',
-      trim: '#c5cec9',
-      wainscot: '#ced6d1',
-      baseboard: '#8f9995',
-      floorLine: '#7d8783',
-      floor: '#c6b69f',
-      plank: '#b8a68e',
-      edge: '#384448',
-      floorShadow: '#a89780',
-      sofa: '#6e8e94',
-      sofaShade: '#57747a',
-      sofaLight: '#81a1a7',
-      rug: '#c49a7c',
-      rugDark: '#a67a5e',
-      rugLight: '#d4b196',
-      wood: '#8f6f52',
-      woodLight: '#a68466',
-      woodShade: '#6e533b',
-      coffeeBody: '#606d73',
-      coffeeLight: '#a8b4b8',
-      coffeeDark: '#3c464a',
-      coffeeLiq: '#593d2b',
-      steam: '#eef3f5',
-      sky: '#b7d4e6',
-      sun: '#edd48c',
-      cloud: '#edf3f5',
-      moon: '#e8dfc0',
-      starA: '#d4d9ec',
-      starB: '#7d89ad',
-      frame: '#eef2f0',
-      lamp: '#c9a86a',
-      lampLight: '#e0c68d',
-      pot: '#ad6c52',
-      potShade: '#945840',
-      leaf: '#6a9972',
-      leafShade: '#537d5b',
-      clock: '#e8ece9',
-      clockHand: '#2b3438',
-      desk: '#9a846e',
-      deskLight: '#b09a84',
-      monitor: '#4c585e',
-      screen: '#2b3438',
-      glare: '#374247',
-      chair: '#5c686e',
-      mug: '#e8e4dc',
-      mug2: '#a7bcc2',
-      bookA: '#a3645a',
-      bookB: '#5c7c99',
-      bookC: '#b09457',
-      bookD: '#688f6e',
-      water: '#5cbcff',
-      plane: '#edf2f5',
-      planeShade: '#b5c8d6',
-      can: '#5c8aa3',
-      canLight: '#85b0c7',
-      broom: '#b09264',
-      broomShade: '#8a6f48',
-      dust: '#d8cbb8',
+      wallTop: '#e3e8df', wallMid: '#d8e0d5', wallLow: '#cbd5c8', wallLine: '#bcc8b9',
+      soffit: '#4d5b55', soffitL: '#65756e', soffitD: '#35413c',
+      planks: ['#d4b28a', '#cfa97f', '#cba67c'], seam: '#c09c74',
+      floorGradA: 'rgba(255,248,228,0.14)', floorGradB: 'rgba(92,58,28,0.10)',
+      sunBeam: 'rgba(255,248,214,0.22)', sunBeam2: 'rgba(255,248,214,0.12)',
+      ao: 'rgba(34,26,20,0.18)', aoSoft: 'rgba(34,26,20,0.08)', shade: 'rgba(30,22,16,0.18)',
+      mullion: '#3a4748', mullionL: '#5c6c6e', mullionD: '#242f30',
+      glassLine: 'rgba(255,255,255,0.10)',
+      skyTop: '#6cb0d8', skyMid: '#9cd0eb', skyLow: '#cde6f2', cloud: '#f8fbfa', cloudS: '#d2e5ee',
+      cityFar: '#8fb5bf', cityMid: '#7299a6', cityNear: '#577c8c', cityWin: '#eef6f8',
+      frame: '#604535', sill: '#eee9df', sillS: '#b6aea0',
+      wood: ['#543623', '#6e472e', '#8b5c3c', '#a8754f', '#c29067', '#d6aa82'],
+      oak: ['#8d6c49', '#a9855d', '#c19e74', '#d5b68f'],
+      teal: ['#193b3f', '#26585c', '#367378', '#4b8e91', '#69a7a8'],
+      terra: ['#6c2f24', '#944333', '#b85c47', '#d17860', '#e3a28d'],
+      cream: ['#bfb4a0', '#dad0be', '#ede5d6', '#f9f4ea'],
+      sage: ['#24462c', '#36633e', '#4c8052', '#699f68', '#8dbe84'],
+      metal: ['#313e45', '#4c5c64', '#697c84', '#899ba3', '#aebdc4'],
+      rug: ['#7c3629', '#a64d3b', '#c2654f', '#d8886e', '#ece2d4'],
+      waitRug: ['#9e6305', '#d48d0d', '#ffb524', '#ffd066', '#ffe4a3'],
+      brass: ['#7a5518', '#b08228', '#d9aa40', '#f0d480'],
+      lampCore: 'rgba(255,232,168,0.28)', lampMid: 'rgba(255,222,140,0.11)', lampRim: '#ffe8a8',
+      bossCream: '#f2e6cf', bossWain: '#7a5236', bossWainL: '#946747', bossWainD: '#5d3c25', bossFloor: '#966d4a', bossRug: '#3a6e6b',
+      paper: '#faf5ec', paperS: '#dbd1be', screen: '#21333b',
+      chart1: '#4aa0a3', chart2: '#d46f57', chart3: '#e0ac38',
+      fridge: '#d8dfdd', fridgeL: '#f0f4f2', fridgeS: '#9ca8a6', water: '#91cde6', waterL: '#d2eef8', led: '#e05d3c', ledOk: '#4da866',
     },
     dark: {
-      wall: '#2c3236',
-      stripe: '#272d30',
-      trim: '#384044',
-      wainscot: '#262c2f',
-      baseboard: '#1f2528',
-      floorLine: '#1a2022',
-      floor: '#38322c',
-      plank: '#2f2a25',
-      edge: '#151b1e',
-      floorShadow: '#28231e',
-      sofa: '#3c5258',
-      sofaShade: '#2e4045',
-      sofaLight: '#4a646b',
-      rug: '#59453a',
-      rugDark: '#47362d',
-      rugLight: '#6b5346',
-      wood: '#4f3e30',
-      woodLight: '#5e4a3a',
-      woodShade: '#3b2d23',
-      coffeeBody: '#3d474c',
-      coffeeLight: '#687378',
-      coffeeDark: '#232a2e',
-      coffeeLiq: '#382519',
-      steam: '#8f999e',
-      sky: '#1b243b',
-      sun: '#edd48c',
-      cloud: '#33405c',
-      moon: '#e8dfc0',
-      starA: '#d4d9ec',
-      starB: '#7d89ad',
-      frame: '#4c443c',
-      lamp: '#7a6640',
-      lampLight: '#d9c17e',
-      pot: '#664234',
-      potShade: '#523428',
-      leaf: '#3c5c43',
-      leafShade: '#2e4a34',
-      clock: '#b8c0bd',
-      clockHand: '#1c2428',
-      desk: '#4d433a',
-      deskLight: '#5c5045',
-      monitor: '#30383c',
-      screen: '#181e21',
-      glare: '#20272b',
-      chair: '#384145',
-      mug: '#b8b4ac',
-      mug2: '#6b7e84',
-      bookA: '#70443e',
-      bookB: '#3d556b',
-      bookC: '#7a6539',
-      bookD: '#446349',
-      water: '#5cbcff',
-      plane: '#cfd8df',
-      planeShade: '#8ea2b3',
-      can: '#456a7e',
-      canLight: '#6992a8',
-      broom: '#7a6443',
-      broomShade: '#5c4b32',
-      dust: '#5c5247',
+      wallTop: '#162026', wallMid: '#1c2930', wallLow: '#213038', wallLine: '#141e24',
+      soffit: '#151f24', soffitL: '#2a3a42', soffitD: '#0b1114',
+      planks: ['#4c392b', '#493629', '#453326'], seam: '#3d2d21',
+      floorGradA: 'rgba(255,212,140,0.06)', floorGradB: 'rgba(0,0,0,0.22)',
+      sunBeam: 'rgba(255,194,102,0.16)', sunBeam2: 'rgba(255,194,102,0.08)',
+      ao: 'rgba(0,0,0,0.34)', aoSoft: 'rgba(0,0,0,0.18)', shade: 'rgba(0,0,0,0.34)',
+      mullion: '#141d21', mullionL: '#32424a', mullionD: '#0b1013',
+      glassLine: 'rgba(255,255,255,0.10)',
+      skyTop: '#0a1224', skyMid: '#12203e', skyLow: '#1e325a', cloud: '#e2ddc0', cloudS: '#9ea5b8',
+      cityFar: '#162742', cityMid: '#101d35', cityNear: '#0b1426', cityWin: '#f0cb78',
+      frame: '#2d221c', sill: '#464e4f', sillS: '#1d2224',
+      wood: ['#261912', '#3a261a', '#523625', '#6b4831', '#845b40', '#9c7153'],
+      oak: ['#473527', '#5c4533', '#73563f', '#8a684d'],
+      teal: ['#0d2428', '#183c40', '#25555a', '#356f74', '#4e8a8e'],
+      terra: ['#3b1913', '#5c281e', '#78372b', '#964b3b', '#b56854'],
+      cream: ['#6e675c', '#8c8375', '#aa9f90', '#cbc0b0'],
+      sage: ['#14281a', '#213e28', '#305737', '#437048', '#5c8c5e'],
+      metal: ['#151c20', '#263036', '#3d4c54', '#586973', '#778992'],
+      rug: ['#3f1c15', '#5e2a20', '#78392c', '#944f3e', '#a89c8d'],
+      waitRug: ['#704504', '#a36a0b', '#d9951a', '#edb13d', '#fad06e'],
+      brass: ['#4d3612', '#75541c', '#a3782a', '#cca04c'],
+      lampCore: 'rgba(255,196,104,0.30)', lampMid: 'rgba(255,180,82,0.12)', lampRim: '#ffd88a',
+      bossCream: '#473c2f', bossWain: '#3a271b', bossWainL: '#4f3626', bossWainD: '#241810', bossFloor: '#3d2c20', bossRug: '#224746',
+      paper: '#cfc7b6', paperS: '#9e9584', screen: '#14252d',
+      chart1: '#4aa8ac', chart2: '#d96e54', chart3: '#e8b546',
+      fridge: '#606d70', fridgeL: '#7e8c90', fridgeS: '#3d484b', water: '#3d7994', waterL: '#67a4bf', led: '#e05b3c', ledOk: '#4ba360',
     },
   };
 
-  // Order of decorative chores.
-  const CHORES = ['coffee', 'water', 'plane', 'book', 'sweep'];
+  // Warm, distinct theme colors for every room type.
+  const ROOM_THEMES = {
+    ledger:    { wall: '#d5ead2', wain: '#b4d0b0', floor: '#a8bfa5', rug: '#6a9c6f' },
+    blueprint: { wall: '#cce0f4', wain: '#a6c0de', floor: '#9eb6cf', rug: '#537ea8' },
+    web:       { wall: '#cee9f4', wain: '#a5cce0', floor: '#9dc0d1', rug: '#4e91ad' },
+    trophy:    { wall: '#f5eac6', wain: '#dbc994', floor: '#ccb989', rug: '#c49d46' },
+    monitor:   { wall: '#caeade', wain: '#a0cfc0', floor: '#98c2b4', rug: '#479c87' },
+    library:   { wall: '#e0d4f0', wain: '#beaed6', floor: '#b4a5cc', rug: '#8165a6' },
+    drafting:  { wall: '#f5dad0', wain: '#dab3a4', floor: '#cca799', rug: '#c47962' },
+    house:     { wall: '#f5dae2', wain: '#dab1be', floor: '#cca6b3', rug: '#b87285' },
+    map:       { wall: '#f0e5c6', wain: '#d1c198', floor: '#c4b48f', rug: '#b59457' },
+    plain:     { wall: '#d5e3dc', wain: '#b4c9be', floor: '#a8bcb2', rug: '#6d9483' },
+    space:     { wall: '#1d2952', wain: '#151e3d', floor: '#253363', rug: '#3b4e8a', night: true },
+    clock:     { wall: '#f2e6cf', wain: '#7a5236', floor: '#966d4a', rug: '#3a6e6b', boss: true },
+  };
 
-  // Reusable offscreen canvases (avoid creating them per tick).
-  let bgCanvas = null;
-  let bgCtx = null;
+  let bgCanvas = null, sprite = null; // made with the first drawing
   let bgKey = '';
-  let spCanvas = null;
-  let spCtx = null;
-  let spTmpCanvas = null;
-  let spTmpCtx = null;
 
-  function ensureCanvases(width, height) {
-    if (!bgCanvas) {
-      bgCanvas = document.createElement('canvas');
-      bgCtx = bgCanvas.getContext('2d');
-      bgCtx.imageSmoothingEnabled = false;
+  const ri = (n) => Math.round(n), clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const hash = (a, b) => (((a * 374761393 + b * 668265263) ^ (a * 1274126177)) >>> 0) / 4294967295;
+  const rect = (ctx, col, x, y, w, h) => { const rw = ri(w), rh = ri(h); if (rw > 0 && rh > 0) { ctx.fillStyle = col; ctx.fillRect(ri(x), ri(y), rw, rh); } };
+  const box = (ctx, border, fill, x, y, w, h) => { rect(ctx, border, x, y, w, h); rect(ctx, fill, x + 1, y + 1, w - 2, h - 2); };
+  const shadow = (ctx, col, x, y, w, h) => { rect(ctx, col, x + 1, y, w - 2, h); rect(ctx, col, x, y + 1, w, Math.max(1, h - 2)); };
+
+  function gradV(ctx, x, y, w, h, stops) {
+    const g = ctx.createLinearGradient(0, y, 0, y + h);
+    for (const [t, col] of stops) g.addColorStop(t, col);
+    ctx.fillStyle = g; ctx.fillRect(ri(x), ri(y), ri(w), ri(h));
+  }
+  function radialPool(ctx, cx, cy, rx, ry, colInner, colOuter) {
+    ctx.save(); ctx.translate(ri(cx), ri(cy)); ctx.scale(1, ry / Math.max(1, rx));
+    const g = ctx.createRadialGradient(0, 0, 2, 0, 0, rx);
+    g.addColorStop(0, colInner); g.addColorStop(0.55, colOuter); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  }
+  function mulHex(hex, m) {
+    const r = Math.max(0, Math.min(255, Math.round(parseInt(hex.slice(1, 3), 16) * m)));
+    const g = Math.max(0, Math.min(255, Math.round(parseInt(hex.slice(3, 5), 16) * m)));
+    const b = Math.max(0, Math.min(255, Math.round(parseInt(hex.slice(5, 7), 16) * m)));
+    return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+  }
+  function roomPalette(rm, dark) {
+    const t = ROOM_THEMES[rm.type] || ROOM_THEMES.plain;
+    let wall = t.wall, wain = t.wain, fl = t.floor, rug = t.rug;
+    if (rm.boss) {
+      const c = PAL[dark ? 'dark' : 'light'];
+      wall = c.bossCream; wain = c.bossWain; fl = c.bossFloor; rug = c.bossRug;
+    } else if (dark && !t.night) {
+      wall = mulHex(wall, 0.34); wain = mulHex(wain, 0.32); fl = mulHex(fl, 0.32); rug = mulHex(rug, 0.42);
     }
-    if (bgCanvas.width !== width || bgCanvas.height !== height) {
-      bgCanvas.width = width;
-      bgCanvas.height = height;
-      bgCtx.imageSmoothingEnabled = false;
-      bgKey = '';
+    if (!rm.occupied) {
+      const f = dark ? 0.62 : 0.65;
+      wall = mulHex(wall, f); wain = mulHex(wain, f); fl = mulHex(fl, f); rug = mulHex(rug, f);
     }
-    if (!spCanvas) {
-      spCanvas = document.createElement('canvas');
-      spCanvas.width = SPRITE;
-      spCanvas.height = SPRITE;
-      spCtx = spCanvas.getContext('2d', { willReadFrequently: true });
-      spCtx.imageSmoothingEnabled = false;
-    }
-    if (!spTmpCanvas) {
-      spTmpCanvas = document.createElement('canvas');
-      spTmpCanvas.width = SPRITE;
-      spTmpCanvas.height = SPRITE;
-      spTmpCtx = spTmpCanvas.getContext('2d');
-      spTmpCtx.imageSmoothingEnabled = false;
-    }
+    return { wall, wain, floor: fl, rug, night: Boolean(t.night) };
   }
 
-  function r(ctx, c, x, y, w, h) {
-    const ix = Math.round(x);
-    const iy = Math.round(y);
-    const iw = Math.round(w);
-    const ih = Math.round(h);
-    if (iw <= 0 || ih <= 0) return;
-    ctx.fillStyle = c;
-    ctx.fillRect(ix, iy, iw, ih);
-  }
+  // Pure layout solver (keeps character positions identical to approved review layout).
+  function plan(chats, W, H, foot) {
+    const phone = W < 260, floor = ri(H * (phone ? 0.37 : 0.42)), base = ri(H - foot);
+    const by = (s) => chats.filter((c) => c.state === s && !c.boss), waitList = chats.filter((c) => c.state === 'waiting');
+    const boss = chats.find((c) => c.boss), working = by('working');
+    const bossInRoom = boss && boss.state !== 'waiting', workers = bossInRoom ? [boss, ...working] : [...working];
 
-  function box(ctx, edge, fill, x, y, w, h) {
-    r(ctx, edge, x, y, w, h);
-    if (w > 2 && h > 2 && fill) r(ctx, fill, x + 1, y + 1, w - 2, h - 2);
-  }
-
-  // Integer Bresenham algorithm for pixel-art clock hands.
-  function pixelLine(ctx, c, x0, y0, x1, y1) {
-    let ix = Math.round(x0);
-    let iy = Math.round(y0);
-    const tx = Math.round(x1);
-    const ty = Math.round(y1);
-    const dx = Math.abs(tx - ix);
-    const sx = ix < tx ? 1 : -1;
-    const dy = -Math.abs(ty - iy);
-    const sy = iy < ty ? 1 : -1;
-    let err = dx + dy;
-    ctx.fillStyle = c;
-    for (let steps = 0; steps < 40; steps++) {
-      ctx.fillRect(ix, iy, 1, 1);
-      if (ix === tx && iy === ty) break;
-      const e2 = err * 2;
-      if (e2 >= dy) { err += dy; ix += sx; }
-      if (e2 <= dx) { err += dx; iy += sy; }
-    }
-  }
-
-  function measure(cssWidth, count) {
-    const wCss = Math.max(240, Number(cssWidth) || 380);
-    const nCount = Math.max(0, Math.floor(Number(count) || 0));
-    const scale = wCss >= 720 ? 3 : 2;
-    const width = Math.max(120, Math.floor(wCss / scale));
-    const height = scale === 2
-      ? (nCount >= 7 ? 164 : 148)
-      : (nCount >= 10 ? 128 : 122);
-    return { width, height, scale };
-  }
-
-  // Computes shared geometry for background, ambience, and characters.
-  function layoutRoom(width, height) {
-    const compact = width < 270;
-    if (compact) {
-      const wallH = height > 152 ? 60 : 58;
-      const shelf = { x: 4, y: wallH + 3 - 34, w: 22, h: 34 };
-      const coffee = { x: 32, w: 22, h: 14, y: wallH + 3 - 14 };
-      const lamp = { x: coffee.x + 11, cordH: 10 };
-      const win = { x: 60, y: 6, w: 52, h: 28, panes: 2 };
-      const sofa = { x: 62, w: 64, bottom: wallH + 8, seatY: wallH, backY: wallH - 16 };
-      const clock = { cx: Math.min(width - 65, 123), cy: 15, rad: 7 };
-      const desk1 = { x: width - 56, w: 24, bottom: wallH + 8 };
-      const desk2 = { x: width - 30, w: 24, bottom: wallH + 8 };
-      const plant = { x: 6, w: 14, bottom: wallH + 38 };
-      const plantCorner = { x: width - 18, w: 12, bottom: wallH + 38 };
-      const rug = { x: Math.round(width * 0.5) - 45, y: wallH + 22, w: 90, h: 40 };
-      const table = { x: Math.round(width * 0.5) - 20, y: wallH + 14, w: 40, h: 12 };
-      return { compact, wallH, shelf, coffee, lamp, win, sofa, clock, desk1, desk2, plant, plantCorner, rug, table };
+    const pad = phone ? 4 : 8, wallT = 3, availW = Math.max(60, W - pad * 2);
+    const targetRooms = phone ? 2 : Math.max(2, Math.round(availW / 96)), maxRooms = Math.max(1, Math.floor((availW - wallT) / 56));
+    const roomCount = Math.min(maxRooms, Math.max(targetRooms, Math.min(workers.length, maxRooms)));
+    const innerTotal = availW - wallT * (roomCount + 1), baseW = Math.floor(innerTotal / roomCount);
+    const bossBonus = !phone && roomCount >= 2 && baseW >= 70 ? Math.min(14, Math.floor(baseW * 0.14)) : 0;
+    const restW = roomCount > 1 ? Math.floor((innerTotal - baseW - bossBonus) / (roomCount - 1)) : innerTotal;
+    const roomH = clamp(floor - 62, 54, 86), roomY = floor - roomH;
+    const emptyTypes = ['library', 'plain', 'ledger', 'drafting', 'map', 'web'], rooms = [];
+    for (let i = 0, rx = pad + wallT; i < roomCount; i++) {
+      const w = i === 0 && roomCount > 1 ? baseW + bossBonus : (i === roomCount - 1 ? pad + availW - wallT - rx : restW);
+      const c = i < workers.length ? workers[i] : null, isBoss = Boolean(c && c.boss) || (!c && i === 0 && bossInRoom);
+      const type = c && c.look && c.look.room ? c.look.room : (i === 0 ? 'clock' : emptyTypes[(i - 1) % emptyTypes.length]);
+      const plate = c && c.look && c.look.kind === 'project' && Gear.COLORS[c.look.color] ? Gear.COLORS[c.look.color].main : (c && c.boss ? '#2c4166' : null);
+      rooms.push({ i, x: rx, y: roomY, w: Math.max(40, w), h: roomH, occupied: Boolean(c), boss: isBoss, c, type, plate, doorRight: i % 2 === 0 });
+      rx += w + wallT;
     }
 
-    const wallH = Math.max(54, Math.min(68, Math.round(height * 0.49)));
-    const shelf = { x: 10, y: wallH + 3 - 36, w: 32, h: 36 };
-    const coffee = { x: Math.round(width * 0.17), w: 34, h: 15, y: wallH + 3 - 15 };
-    const lamp = { x: coffee.x + 17, cordH: 11 };
-    const sofaW = 96;
-    const sofaCx = Math.round(width * 0.435);
-    const sofa = { x: sofaCx - Math.round(sofaW / 2), w: sofaW, bottom: wallH + 8, seatY: wallH, backY: wallH - 16 };
-    const winW = Math.min(96, Math.round(width * 0.23));
-    const win = { x: sofaCx - Math.round(winW / 2), y: 6, w: winW, h: 30, panes: 3 };
-    const clock = { cx: Math.round(width * 0.61), cy: 17, rad: 8 };
-    const desk1 = { x: width - 94, w: 42, bottom: wallH + 10 };
-    const desk2 = { x: width - 48, w: 42, bottom: wallH + 10 };
-    const plant = { x: Math.round(width * 0.665), w: 16, bottom: wallH + 14 };
-    const plantCorner = null;
-    const rugW = 132;
-    const rug = { x: sofaCx + 4 - Math.round(rugW / 2), y: wallH + 16, w: rugW, h: 30 };
-    const table = { x: sofaCx + 2 - 20, y: wallH + 14, w: 40, h: 12 };
-    return { compact, wallH, shelf, coffee, lamp, win, sofa, clock, desk1, desk2, plant, plantCorner, rug, table };
-  }
+    const out = [];
+    for (const rm of rooms) if (rm.c) out.push({ c: rm.c, x: ri(rm.x + rm.w / 2) - 20, y: floor - 39, z: 1, room: { x: rm.x, y: rm.y, w: rm.w, h: rm.h }, tag: { x: ri(rm.x + rm.w / 2), y: floor - 2 } });
 
-  // Sky follows the real clock; light or dark theme only adjusts the room tones.
-  const isNight = (hour) => hour < 7 || hour >= 19;
-  const TONES = {};
-  function getTones(dark, night) {
-    const k = (dark ? 2 : 0) + (night ? 1 : 0);
-    if (!TONES[k]) {
-      const base = dark ? PAL.dark : PAL.light;
-      const sky = night ? { sky: PAL.dark.sky } : dark ? { sky: '#54798f', cloud: '#86a3b3', sun: '#d8bf7c' } : {};
-      TONES[k] = Object.assign({}, base, sky);
-    }
-    return TONES[k];
-  }
+    const big = Math.min(3, waitList.length);
+    const span = big ? Math.min(phone ? 88 : 112, Math.floor((W - (phone ? 24 : 20)) / big)) : 104, rugW = big ? span * big + 12 : 0;
+    const from = big ? ri(clamp((phone ? W / 2 : W * 0.66) - (span * big) / 2, 8, W - span * big - 8)) : ri(W * 0.66);
+    const waitY = ri(Math.min(base - 75, Math.max(base - 78, floor + 46)));
+    waitList.slice(0, 3).forEach((c, i) => out.push({ c, x: ri(from + span * i + span / 2 - 40), y: waitY, z: 2 }));
 
-  function drawWindowBase(ctx, p, win, night) {
-    box(ctx, p.edge, p.frame, win.x, win.y, win.w, win.h);
-    const gx = win.x + 2;
-    const gy = win.y + 2;
-    const gw = win.w - 4;
-    const gh = win.h - 4;
-    r(ctx, p.sky, gx, gy, gw, gh);
-    if (!night) {
-      // Soft daytime sun.
-      const sx = gx + gw - 11;
-      const sy = gy + 4;
-      r(ctx, p.sun, sx + 1, sy, 4, 6);
-      r(ctx, p.sun, sx, sy + 1, 6, 4);
+    const showSofa = !phone || big === 0, sofaW = phone ? Math.min(82, W - 24) : (W < 360 ? 78 : 88);
+    const sofaX = phone ? ri((W - sofaW) / 2) : (W < 320 ? 12 : 22), sofaY = floor + (phone ? 12 : 14);
+    const sofa = showSofa ? { x: sofaX, y: sofaY, w: sofaW, h: 28 } : null;
+    const idle = by('idle'), seated = showSofa ? idle.slice(0, 2) : [];
+    const sofaXs = seated.length === 1 ? [sofaX + ri(sofaW / 2 - 20)] : [sofaX + 5, sofaX + sofaW - 45];
+    seated.forEach((c, i) => out.push({ c, x: sofaXs[i], y: sofaY - 12, z: 1, sit: true, tag: { x: sofaXs[i] + 20, y: sofaY + 26 } }));
+
+    const leftEdge = big ? Math.max(sofaX + sofaW + 16, from - 14) : Math.min(200, W - 120);
+    const loungeRug = showSofa ? { x: Math.max(6, sofaX - 10), y: sofaY + 30, w: clamp(leftEdge - Math.max(6, sofaX - 10), sofaW + 12, phone ? W - 16 : 196), h: clamp(base - (sofaY + 30) - 10, 34, 52) } : null;
+    const table = loungeRug && !phone ? { x: ri(sofaX + sofaW / 2 - 22), y: sofaY + 35, w: 44, h: 14 } : null;
+
+    // More people working than rooms: the others work at a desk on the floor, before those who only rest.
+    const overflow = workers.slice(roomCount), atDesk = new Set(overflow);
+    const rest = phone && big ? overflow : [...overflow, ...by('done'), ...idle.slice(seated.length)], anchors = [];
+    if (phone && big) {
+      if (waitY - 28 >= floor + 42) for (let i = 0; i < 4; i++) anchors.push({ x: 8 + i * 44, y: floor + 2 });
+    } else if (phone) {
+      for (let i = 0; i < 4; i++) anchors.push({ x: 12 + i * 38, y: floor + 44 + (i % 2) * 8 });
     } else {
-      // Crescent moon and fixed stars at night.
-      const mx = gx + gw - 12;
-      const my = gy + 4;
-      r(ctx, p.moon, mx + 1, my, 4, 6);
-      r(ctx, p.moon, mx, my + 1, 6, 4);
-      r(ctx, p.sky, mx + 2, my + 1, 4, 4);
-      const stars = [[4, 4], [11, 9], [19, 5], [27, 13], [35, 6], [42, 16], [56, 7], [65, 14]];
-      for (let i = 0; i < stars.length; i++) {
-        const ex = gx + stars[i][0];
-        const ey = gy + stars[i][1];
-        if (ex < gx + gw - 2 && ey < gy + gh - 2) {
-          r(ctx, i % 2 ? p.starB : p.starA, ex, ey, 1, 1);
+      const fLow = Math.min(base - 42, sofaY + 50), fMid = Math.min(base - 44, sofaY + 36), fRight = Math.min(base - 46, sofaY + 32);
+      const waitBox = big ? { x: from - 10, y: waitY - 12, w: span * big + 20, h: 90 } : null;
+      const rightCoffee = (!big || W - (from + span * big) >= 62) ? { x: W - (W >= 500 ? 100 : 70), y: floor + 8, w: W >= 500 ? 96 : 66, h: 40 } : null;
+      for (const [ax, ay] of [[sofaX + sofaW + 8, fMid], [Math.max(4, sofaX - 18), fLow - 2], [sofaX + sofaW + 46, fLow + 2], [sofaX + 18, fLow + 4], [W - 146, fRight], [W - 102, fLow - 4], [W - 188, fLow + 2], [W - 230, fRight + 4], [W - 60, fLow]]) {
+        const cx = ri(clamp(ax, 4, W - 44)), cy = ri(clamp(ay, floor + 10, base - 42));
+        if (waitBox && cx + 36 > waitBox.x && cx + 4 < waitBox.x + waitBox.w && cy + 36 > waitBox.y) continue;
+        if (rightCoffee && cx + 34 > rightCoffee.x && cy < rightCoffee.y + rightCoffee.h && cy + 36 > rightCoffee.y) continue;
+        if (sofa && cx + 34 > sofa.x + 2 && cx + 6 < sofa.x + sofa.w - 2 && cy < sofa.y + sofa.h - 4 && cy + 20 > sofa.y) continue;
+        if (table && cx + 32 > table.x && cx + 8 < table.x + table.w && cy + 36 > table.y && cy + 16 < table.y + table.h) continue;
+        if (anchors.some((a) => Math.abs(a.x - cx) < 34 && Math.abs(a.y - cy) < 22)) continue;
+        anchors.push({ x: cx, y: cy });
+      }
+      for (let sx = 10; anchors.length < rest.length && sx < W - 44; sx += 40) if (!(waitBox && sx + 36 > waitBox.x && sx + 4 < waitBox.x + waitBox.w)) anchors.push({ x: sx, y: ri(clamp(fLow, floor + 10, base - 42)) });
+    }
+    rest.forEach((c, i) => { if (anchors[i]) out.push({ c, x: ri(anchors[i].x), y: ri(anchors[i].y), z: 1, ...(atDesk.has(c) ? { desk: true } : {}), tag: { x: ri(anchors[i].x + 20), y: ri(anchors[i].y + 38) } }); });
+
+    const rugEnd = big ? from + span * big + 6 : 0, rightGap = big ? W - rugEnd : 999;
+    const coffeeCorner = !phone && rightGap >= 62 ? { x: W - (W >= 500 ? 96 : 64), y: floor + 10, w: W >= 500 ? 52 : 48, fridge: W >= 500, slim: false }
+      : (!phone && rightGap >= 28 ? { x: W - 34, y: floor + 12, w: 28, fridge: false, slim: true } : null);
+    const winX = Math.max(ri(W * 0.65), 160), winW = W >= 260 ? W - winX - (W >= 420 ? 54 : 14) : 0, winH = Math.min(48, Math.max(28, roomY - 16));
+    const windowBox = W >= 260 && winW >= 58 && winH >= 26 ? { x: winX, y: ri((roomY - winH) / 2) - 1, w: winW, h: winH } : null;
+    const wallClock = W >= 420 && windowBox ? { x: windowBox.x + windowBox.w + 18, y: windowBox.y + ri(windowBox.h / 2) - 10 } : null;
+    const rug = big ? { x: from - 6, y: waitY + 56, w: rugW, h: 18 } : null;
+    const planKey = [W, H, floor, base, big, from, span, roomCount, roomY, roomH, rooms.map((r) => `${r.w}${r.occupied ? 1 : 0}${r.type}${r.plate || ''}`).join(','), sofa ? `${sofa.x},${sofa.y},${sofa.w}` : 'n', coffeeCorner ? `${coffeeCorner.x},${coffeeCorner.w},${coffeeCorner.slim ? 1 : 0}` : 'n', windowBox ? `${windowBox.x},${windowBox.y},${windowBox.w},${windowBox.h}` : 'n'].join('|');
+    // With too many people for the space, the ones that would overlap stay only in the list of chats.
+    const touch = (a, b) => a.x + 10 * a.z < b.x + 30 * b.z && b.x + 10 * b.z < a.x + 30 * a.z && a.y + 14 * a.z < b.y + 33 * b.z && b.y + 14 * b.z < a.y + 33 * a.z;
+    const fixed = (o) => o.room || o.z === 2, placed = out.filter(fixed);
+    const loose = out.filter((x) => !fixed(x));
+    for (const o of [...loose.filter((x) => x.desk), ...loose.filter((x) => x.sit), ...loose.filter((x) => !x.desk && !x.sit)]) {
+      if (placed.some((x) => touch(x, o))) out.splice(out.indexOf(o), 1); else placed.push(o);
+    }
+    return { floor, base, phone, out, span, from, wait: big, waitY, rug, rooms, roomY, roomH, sofa, loungeRug, table, coffeeCorner, windowBox, wallClock, planKey };
+  }
+
+  // ---------- Static Background Drawing ----------
+
+  function drawWall(ctx, W, p, c) {
+    gradV(ctx, 0, 0, W, p.floor, [[0, c.wallTop], [0.55, c.wallMid], [1, c.wallLow]]);
+    ctx.fillStyle = c.wallLine; ctx.globalAlpha = 0.20;
+    for (let x = 32; x < W; x += 48) ctx.fillRect(x, 0, 1, p.roomY);
+    ctx.globalAlpha = 1; rect(ctx, c.aoSoft, 0, 0, W, 2);
+    if (p.windowBox) {
+      const w = p.windowBox;
+      rect(ctx, c.ao, w.x + 2, w.y + 3, w.w, w.h + 2); box(ctx, c.mullionD, c.mullion, w.x, w.y, w.w, w.h);
+      rect(ctx, c.mullionL, w.x + 1, w.y + 1, w.w - 2, 1); rect(ctx, c.sillS, w.x - 3, w.y + w.h, w.w + 6, 3); rect(ctx, c.sill, w.x - 3, w.y + w.h - 1, w.w + 6, 2);
+      const px = w.x + w.w - 11, py = w.y + w.h - 5;
+      rect(ctx, c.terra[0], px, py, 6, 4); rect(ctx, c.terra[2], px + 1, py, 4, 3); rect(ctx, c.terra[3], px + 1, py, 4, 1);
+      rect(ctx, c.sage[2], px, py - 3, 2, 3); rect(ctx, c.sage[3], px + 2, py - 4, 2, 4); rect(ctx, c.sage[2], px + 4, py - 2, 2, 2);
+    }
+    if (p.wallClock) {
+      const k = p.wallClock; rect(ctx, c.ao, k.x + 1, k.y + 2, 20, 20);
+      rect(ctx, c.frame, k.x + 3, k.y, 14, 20); rect(ctx, c.frame, k.x, k.y + 3, 20, 14); rect(ctx, c.frame, k.x + 1, k.y + 1, 18, 18);
+      rect(ctx, c.cream[3], k.x + 3, k.y + 3, 14, 14); rect(ctx, c.cream[2], k.x + 2, k.y + 5, 16, 10); rect(ctx, c.cream[2], k.x + 5, k.y + 2, 10, 16);
+      rect(ctx, c.metal[2], k.x + 9, k.y + 3, 2, 1); rect(ctx, c.metal[2], k.x + 9, k.y + 16, 2, 1); rect(ctx, c.metal[2], k.x + 3, k.y + 9, 1, 2); rect(ctx, c.metal[2], k.x + 16, k.y + 9, 1, 2);
+    } else if (p.windowBox && W - (p.windowBox.x + p.windowBox.w) >= 22) {
+      const fx = p.windowBox.x + p.windowBox.w + 4, fy = p.windowBox.y + 6;
+      rect(ctx, c.ao, fx + 1, fy + 1, 12, 16); box(ctx, c.frame, c.cream[3], fx, fy, 12, 16);
+      rect(ctx, c.teal[2], fx + 2, fy + 2, 8, 6); rect(ctx, c.terra[2], fx + 2, fy + 9, 5, 5); rect(ctx, c.brass[2], fx + 8, fy + 9, 2, 5);
+    }
+  }
+
+  // Smooth long-plank wood parquet seen from above (rare staggered end joints, no bevels).
+  function drawFloor(ctx, W, H, p, c, dark) {
+    const F = p.floor;
+    for (let y = F, row = 0; y < H; row++) {
+      const prog = clamp((y - F) / Math.max(1, H - F), 0, 1), ph = ri(7 + prog * 4);
+      const step = ri(92 + prog * 68), off = (row * 67 + (row % 3) * 31) % step;
+      rect(ctx, c.planks[row % c.planks.length], 0, y, W, ph);
+      for (let x = -off; x < W; x += step) {
+        const idx = Math.floor(hash(x + 19, row * 7) * c.planks.length) % c.planks.length;
+        rect(ctx, c.planks[idx], x + 1, y, step - 1, ph - 1);
+        rect(ctx, c.seam, x, y, 1, ph);
+      }
+      rect(ctx, c.seam, 0, y + ph - 1, W, 1);
+      y += ph;
+    }
+    // Single smooth vertical gradient (lighter near rooms, deeper in foreground).
+    gradV(ctx, 0, F, W, H - F, [[0, c.floorGradA], [0.5, 'rgba(0,0,0,0)'], [1, c.floorGradB]]);
+    // Two large soft slanted daylight patches (dark mode: warm floor lamp pools).
+    if (!dark && p.windowBox) {
+      const wx = p.windowBox.x;
+      for (const [ox, wTop, wBot, col] of [[wx - 18, 86, 130, c.sunBeam], [wx + 48, 52, 86, c.sunBeam2]]) {
+        const g = ctx.createLinearGradient(ox, F, ox - 58, H);
+        g.addColorStop(0, col); g.addColorStop(0.68, col.replace(/[\d.]+\)$/, '0.06)')); g.addColorStop(1, 'rgba(255,248,214,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(ox, F); ctx.lineTo(ox + wTop, F); ctx.lineTo(ox + wBot - 68, H); ctx.lineTo(ox - 68, H); ctx.closePath(); ctx.fill();
+      }
+    } else if (dark) {
+      for (const rm of p.rooms) if (rm.occupied) radialPool(ctx, rm.x + rm.w * 0.5, F + 8, rm.w * 0.42, 26, c.lampCore, c.lampMid);
+      if (p.sofa) radialPool(ctx, Math.max(12, p.sofa.x - 8), p.sofa.y + 18, 66, 48, c.sunBeam, c.sunBeam2);
+      if (p.coffeeCorner) radialPool(ctx, p.coffeeCorner.x + p.coffeeCorner.w * 0.5, p.coffeeCorner.y + 22, 54, 38, c.sunBeam, c.sunBeam2);
+    }
+    gradV(ctx, 0, F, W, 12, [[0, c.ao], [0.45, c.aoSoft], [1, 'rgba(0,0,0,0)']]);
+    rect(ctx, c.mullionD, 0, F - 1, W, 2);
+  }
+
+  function drawPlant(ctx, x, footY, kind, c, skipTop) {
+    shadow(ctx, c.shade, x - 2, footY - 1, 16, 3);
+    rect(ctx, c.terra[0], x + 1, footY - 2, 10, 2); rect(ctx, c.terra[0], x + 2, footY - 11, 8, 9);
+    rect(ctx, c.terra[2], x + 3, footY - 10, 6, 8); rect(ctx, c.terra[3], x + 3, footY - 10, 2, 7);
+    rect(ctx, c.terra[1], x + 8, footY - 10, 1, 8); rect(ctx, c.terra[0], x + 1, footY - 12, 10, 3);
+    rect(ctx, c.terra[2], x + 2, footY - 11, 8, 1); rect(ctx, c.terra[4], x + 2, footY - 11, 3, 1);
+    if (skipTop) return;
+    if (kind === 'snake') {
+      for (const [bx, bh, bw] of [[2, 22, 2], [4, 30, 2], [7, 26, 2], [9, 20, 1]]) { rect(ctx, c.sage[0], x + bx, footY - 12 - bh, bw, bh); rect(ctx, c.sage[2], x + bx, footY - 11 - bh, Math.max(1, bw - 1), bh - 1); rect(ctx, c.sage[4], x + bx, footY - 11 - bh, 1, 4); }
+    } else if (kind === 'monstera') {
+      rect(ctx, c.wood[0], x + 5, footY - 24, 2, 12);
+      for (const [ox, oy, w, h, t] of [[-1, -26, 7, 6, 2], [6, -28, 7, 6, 3], [2, -34, 8, 7, 3], [-3, -20, 6, 5, 1], [7, -21, 7, 5, 2]]) { rect(ctx, c.sage[0], x + ox, footY + oy, w, h); rect(ctx, c.sage[t], x + ox + 1, footY + oy + 1, w - 2, h - 2); rect(ctx, c.sage[4], x + ox + 1, footY + oy + 1, Math.max(1, w - 4), 1); }
+    } else if (kind === 'tall') {
+      rect(ctx, c.wood[0], x + 5, footY - 40, 2, 28); rect(ctx, c.wood[2], x + 5, footY - 38, 1, 24);
+      for (const [ox, oy, w, h, t] of [[-2, -26, 7, 6, 2], [7, -28, 7, 6, 2], [-3, -34, 8, 6, 3], [6, -36, 8, 6, 3], [0, -42, 7, 6, 3], [5, -44, 7, 6, 4], [2, -49, 8, 6, 3]]) { rect(ctx, c.sage[0], x + ox, footY + oy, w, h); rect(ctx, c.sage[t], x + ox + 1, footY + oy + 1, w - 2, h - 2); rect(ctx, c.sage[4], x + ox + 1, footY + oy + 1, Math.max(1, w - 4), 1); }
+    } else drawFiddleCrown(ctx, x, footY, 0, c);
+  }
+  function drawFiddleCrown(ctx, x, footY, sw, c) {
+    rect(ctx, c.wood[1], x + 5, footY - 28, 2, 16); rect(ctx, c.wood[2], x + 5, footY - 27, 1, 14);
+    for (const [ox, oy, w, h] of [[0, -24, 6, 5], [7, -25, 6, 5], [sw - 1, -31, 7, 6], [6 + sw, -33, 7, 6], [2 + sw, -38, 7, 6]]) { rect(ctx, c.sage[0], x + ox, footY + oy, w, h); rect(ctx, c.sage[2], x + ox + 1, footY + oy + 1, w - 2, h - 2); rect(ctx, c.sage[3], x + ox + 1, footY + oy + 1, w - 3, 1); }
+  }
+  function drawBooks(ctx, x, y, maxW, h, c, seed) {
+    const cols = [c.terra[2], c.teal[3], c.brass[2], c.cream[2], c.sage[2], c.metal[2]];
+    for (let bx = x, i = 0; bx < x + maxW - 2; i++) {
+      const bw = 2 + (hash(seed, i) > 0.55 ? 1 : 0), bh = ri(h * (0.68 + hash(i, seed) * 0.32));
+      rect(ctx, cols[(seed + i * 5) % cols.length], bx, y + h - bh, bw, bh);
+      if (bh >= 6) rect(ctx, c.cream[3], bx, y + h - bh + 2, bw, 1);
+      bx += bw + 1;
+    }
+  }
+  // Larger desk (~28-34 wide) with big 16x12 monitor showing colored lines + proper office chair.
+  function drawRoomWorkstation(ctx, x, fY, w, c, dual, chairSide) {
+    const dw = Math.min(34, w), monW = Math.min(16, dw - 6), monH = 12;
+    shadow(ctx, c.shade, x, fY - 1, dw, 3);
+    rect(ctx, c.metal[0], x + 2, fY - 18, 2, 18); rect(ctx, c.metal[0], x + dw - 4, fY - 18, 2, 18);
+    rect(ctx, c.wood[1], x + 3, fY - 15, dw - 6, 6);
+    rect(ctx, c.wood[0], x, fY - 21, dw, 4); rect(ctx, c.wood[3], x + 1, fY - 20, dw - 2, 2); rect(ctx, c.wood[4], x + 1, fY - 20, dw - 2, 1);
+    const drawMon = (mx) => {
+      rect(ctx, c.metal[0], mx + Math.floor(monW / 2) - 1, fY - 24, 3, 3); rect(ctx, c.metal[0], mx + Math.floor(monW / 2) - 3, fY - 22, 7, 1);
+      box(ctx, c.metal[0], c.screen, mx, fY - 24 - monH, monW, monH);
+      rect(ctx, c.chart1, mx + 2, fY - 24 - monH + 2, Math.max(4, monW - 7), 2);
+      rect(ctx, c.chart3, mx + 2, fY - 24 - monH + 5, Math.max(3, monW - 9), 2);
+      rect(ctx, c.chart2, mx + 2, fY - 24 - monH + 8, Math.max(4, monW - 6), 2);
+    };
+    if (dual && dw >= 28) { drawMon(x + 1); const m2 = x + dw - 11; box(ctx, c.metal[0], c.screen, m2, fY - 33, 10, 9); rect(ctx, c.chart1, m2 + 2, fY - 30, 5, 2); rect(ctx, c.chart3, m2 + 2, fY - 27, 6, 2); }
+    else drawMon(x + Math.floor((dw - monW) / 2));
+    // Proper office chair with backrest & casters sitting beside the desk.
+    const chx = chairSide === 'right' ? x + dw - 7 : x - 2;
+    rect(ctx, c.metal[0], chx + 1, fY - 2, 8, 2); rect(ctx, c.metal[1], chx + 4, fY - 8, 2, 6);
+    box(ctx, c.teal[0], c.teal[2], chx, fY - 12, 10, 4);
+    box(ctx, c.teal[0], c.teal[1], chx + 1, fY - 24, 8, 12); rect(ctx, c.teal[3], chx + 2, fY - 23, 6, 2);
+  }
+
+  // Room-specific tall props & upper wall art (kept outside center 40 px character lane).
+  function drawRoomDecor(ctx, rm, c) {
+    const fY = rm.y + rm.h - 10, clearL = ri(rm.x + rm.w / 2) - 20, clearR = clearL + 40;
+    const lW = Math.max(18, clearL - rm.x), rW = Math.max(18, rm.x + rm.w - clearR);
+    const lx = rm.x + 2, rx = rm.x + rm.w - Math.min(rW, 24), t = rm.type;
+    const deskRight = (t === 'ledger' || t === 'library' || t === 'trophy' || t === 'map' || t === 'plain');
+    const tallH = Math.min(50, Math.max(34, rm.h - 20));
+
+    if (rm.boss) {
+      // Calm wood wainscot: 4 or 5 wide rectangular panels with thin inner frames.
+      const wTop = fY - 28, nPan = rm.w >= 100 ? 5 : 4, pGap = 3, pW = Math.floor((rm.w - pGap * (nPan + 1)) / nPan);
+      rect(ctx, c.bossWain, rm.x, wTop, rm.w, 28);
+      rect(ctx, c.bossWainL, rm.x, wTop, rm.w, 2); rect(ctx, c.bossWainD, rm.x, wTop + 2, rm.w, 1);
+      for (let i = 0; i < nPan; i++) {
+        const px = rm.x + pGap + i * (pW + pGap);
+        box(ctx, c.bossWainD, c.bossWain, px, wTop + 5, pW, 19);
+        rect(ctx, c.bossWainL, px + 1, wTop + 6, pW - 2, 1);
+      }
+      // Framed certificate on cream upper wall + tall walnut bookshelf on right + big desk on left.
+      box(ctx, c.brass[1], c.paper, lx + 2, rm.y + 10, 18, 13);
+      rect(ctx, c.metal[3], lx + 4, rm.y + 13, 10, 1); rect(ctx, c.metal[3], lx + 4, rm.y + 16, 8, 1); rect(ctx, c.brass[2], lx + 14, rm.y + 17, 3, 3);
+      const bW = Math.min(24, rW - 1), bx = rm.x + rm.w - bW - 2;
+      box(ctx, c.wood[0], c.wood[1], bx, fY - tallH, bW, tallH);
+      for (let sh = 0; sh < 4; sh++) { const sy = fY - tallH + 3 + sh * Math.floor((tallH - 6) / 4); rect(ctx, c.wood[0], bx + 2, sy, bW - 4, 8); drawBooks(ctx, bx + 2, sy, bW - 4, 8, c, sh + 2); }
+      drawRoomWorkstation(ctx, lx, fY, Math.min(30, lW + 6), c, false, 'right');
+      return;
+    }
+
+    // Tall signature prop on the theme side + wall art/shelf above desk side.
+    if (t === 'ledger') {
+      const cw = Math.min(20, lW);
+      box(ctx, c.metal[0], c.metal[2], lx, fY - 36, cw, 36);
+      for (let dy = 0; dy < 4; dy++) { rect(ctx, c.metal[1], lx + 1, fY - 34 + dy * 8, cw - 2, 7); rect(ctx, c.metal[3], lx + 2, fY - 34 + dy * 8, cw - 4, 1); rect(ctx, c.brass[2], lx + Math.floor(cw / 2) - 2, fY - 31 + dy * 8, 4, 1); }
+      // Plant on top of filing cabinet.
+      rect(ctx, c.terra[2], lx + 4, fY - 41, 8, 5); rect(ctx, c.sage[2], lx + 2, fY - 47, 5, 6); rect(ctx, c.sage[3], lx + 6, fY - 49, 5, 8);
+      box(ctx, c.metal[1], c.paper, rm.x + rm.w - 22, rm.y + 10, 18, 13);
+      rect(ctx, c.chart1, rm.x + rm.w - 19, rm.y + 17, 3, 4); rect(ctx, c.chart2, rm.x + rm.w - 15, rm.y + 13, 3, 8); rect(ctx, c.chart3, rm.x + rm.w - 11, rm.y + 15, 3, 6);
+    } else if (t === 'blueprint') {
+      box(ctx, c.metal[1], '#395d7a', lx, rm.y + 10, 22, 16);
+      rect(ctx, '#c9e0ee', lx + 3, rm.y + 13, 16, 1); rect(ctx, '#c9e0ee', lx + 3, rm.y + 13, 1, 10); rect(ctx, '#c9e0ee', lx + 3, rm.y + 22, 12, 1); rect(ctx, '#c9e0ee', lx + 11, rm.y + 14, 1, 8);
+      box(ctx, c.wood[0], c.wood[2], rx + 2, fY - 24, 16, 24);
+      rect(ctx, c.paper, rx + 4, fY - 36, 4, 13); rect(ctx, c.paperS, rx + 9, fY - 33, 4, 10); rect(ctx, '#6b94b3', rx + 12, fY - 39, 3, 16);
+    } else if (t === 'web') {
+      box(ctx, c.frame, c.cream[3], lx + 1, rm.y + 10, 18, 13); rect(ctx, c.teal[3], lx + 3, rm.y + 12, 14, 4); rect(ctx, c.terra[2], lx + 3, rm.y + 17, 8, 3);
+      drawPlant(ctx, rx + 4, fY, 'tall', c, false);
+    } else if (t === 'trophy') {
+      const cw = Math.min(22, lW);
+      box(ctx, c.wood[0], c.wood[1], lx, fY - 44, cw, 44);
+      for (let sh = 0; sh < 3; sh++) { const sy = fY - 41 + sh * 13; rect(ctx, c.wood[0], lx + 2, sy, cw - 4, 10); rect(ctx, c.brass[2], lx + 4, sy + 2, 5, 8); rect(ctx, c.metal[3], lx + 11, sy + 4, 5, 6); }
+      box(ctx, c.frame, c.paper, rm.x + rm.w - 20, rm.y + 11, 16, 12); rect(ctx, c.brass[2], rm.x + rm.w - 8, rm.y + 18, 3, 3);
+    } else if (t === 'monitor') {
+      box(ctx, c.metal[0], c.screen, lx, rm.y + 8, 22, 11); box(ctx, c.metal[0], c.screen, lx, rm.y + 21, 22, 11);
+      const sw = Math.min(18, rW);
+      box(ctx, c.metal[0], c.metal[1], rm.x + rm.w - sw - 2, fY - 44, sw, 44);
+      for (let i = 0; i < 6; i++) rect(ctx, c.metal[0], rm.x + rm.w - sw, fY - 36 + i * 6, sw - 4, 2);
+      rect(ctx, c.ledOk, rm.x + rm.w - sw + 1, fY - 41, 2, 2); rect(ctx, c.chart3, rm.x + rm.w - sw + 5, fY - 41, 2, 2);
+    } else if (t === 'library') {
+      const bw = Math.min(24, lW);
+      box(ctx, c.wood[0], c.wood[1], lx, fY - tallH, bw, tallH);
+      for (let sh = 0; sh < 4; sh++) { const sy = fY - tallH + 3 + sh * Math.floor((tallH - 6) / 4); rect(ctx, c.wood[0], lx + 2, sy, bw - 4, 8); drawBooks(ctx, lx + 2, sy, bw - 4, 8, c, sh + 1); }
+      box(ctx, c.frame, c.cream[2], rm.x + rm.w - 20, rm.y + 10, 16, 15); rect(ctx, c.sage[2], rm.x + rm.w - 17, rm.y + 13, 10, 5); rect(ctx, c.terra[2], rm.x + rm.w - 14, rm.y + 18, 5, 4);
+    } else if (t === 'drafting') {
+      rect(ctx, c.metal[0], lx + 2, fY - 22, 2, 22); rect(ctx, c.metal[0], lx + 20, fY - 22, 2, 22);
+      box(ctx, c.wood[0], c.paper, lx, fY - 38, 24, 18); rect(ctx, c.chart1, lx + 3, fY - 33, 13, 2); rect(ctx, c.chart1, lx + 3, fY - 29, 9, 1); rect(ctx, c.terra[2], lx + 14, fY - 27, 6, 4);
+      box(ctx, c.wood[1], c.oak[2], rx, rm.y + 12, 18, 16); rect(ctx, c.waitRug[3], rx + 3, rm.y + 15, 4, 4); rect(ctx, c.paper, rx + 9, rm.y + 16, 6, 5);
+    } else if (t === 'space') {
+      box(ctx, c.mullionD, '#101933', lx, rm.y + 10, 22, 30); rect(ctx, '#e8ba78', lx + 5, rm.y + 20, 7, 7); rect(ctx, '#f5deac', lx + 2, rm.y + 23, 13, 1);
+      rect(ctx, c.metal[0], rx + 8, fY - 24, 2, 24); rect(ctx, c.metal[0], rx + 3, fY - 12, 2, 12); rect(ctx, c.metal[0], rx + 13, fY - 12, 2, 12);
+      rect(ctx, c.brass[2], rx + 2, fY - 31, 16, 5); rect(ctx, c.brass[3], rx + 12, fY - 33, 6, 3);
+    } else if (t === 'house') {
+      box(ctx, c.wood[0], c.wood[2], lx, fY - 24, 22, 24);
+      rect(ctx, c.paper, lx + 3, fY - 38, 16, 14); rect(ctx, c.paperS, lx + 14, fY - 38, 5, 14);
+      rect(ctx, c.terra[2], lx + 1, fY - 41, 20, 4); rect(ctx, c.terra[1], lx + 4, fY - 45, 14, 4); rect(ctx, c.teal[2], lx + 7, fY - 31, 4, 7);
+      box(ctx, c.frame, c.paper, rx, rm.y + 12, 18, 17); rect(ctx, c.terra[2], rx + 2, rm.y + 14, 6, 5); rect(ctx, c.sage[2], rx + 10, rm.y + 14, 6, 5); rect(ctx, c.wood[2], rx + 2, rm.y + 21, 6, 5); rect(ctx, c.metal[2], rx + 10, rm.y + 21, 6, 5);
+    } else if (t === 'map') {
+      box(ctx, c.wood[1], '#ede4cc', lx, rm.y + 10, 24, 22);
+      rect(ctx, '#9bc088', lx + 3, rm.y + 13, 7, 6); rect(ctx, '#8ec0d4', lx + 13, rm.y + 20, 8, 8); rect(ctx, c.paper, lx + 9, rm.y + 13, 2, 16);
+      rect(ctx, c.terra[2], lx + 6, rm.y + 17, 2, 2); rect(ctx, c.waitRug[2], lx + 16, rm.y + 15, 2, 2); rect(ctx, c.terra[2], lx + 12, rm.y + 25, 2, 2);
+      box(ctx, c.wood[0], c.wood[2], lx + 2, fY - 22, 18, 22); rect(ctx, c.teal[3], lx + 7, fY - 30, 8, 8);
+    } else {
+      box(ctx, c.metal[2], c.cream[3], lx, rm.y + 10, 24, 18); rect(ctx, c.waitRug[3], lx + 3, rm.y + 13, 4, 4); rect(ctx, c.teal[4], lx + 9, rm.y + 14, 4, 4); rect(ctx, c.terra[3], lx + 16, rm.y + 13, 4, 4);
+      rect(ctx, c.metal[3], lx + 3, rm.y + 21, 14, 1); rect(ctx, c.metal[3], lx + 3, rm.y + 24, 10, 1);
+      rect(ctx, c.wood[0], lx + 2, fY - 24, 18, 3); rect(ctx, c.sage[2], lx + 5, fY - 32, 6, 8); drawBooks(ctx, lx + 12, fY - 32, 7, 8, c, 9);
+    }
+
+    if (t !== 'drafting' && t !== 'space' && t !== 'house') {
+      const dw = Math.min(34, (deskRight ? rW : lW) + 6);
+      const dx = deskRight ? rm.x + rm.w - dw - 2 : lx;
+      drawRoomWorkstation(ctx, dx, fY, dw, c, t === 'web', deskRight ? 'left' : 'right');
+    }
+  }
+
+  function drawRoomsBack(ctx, p, c, dark) {
+    const r0 = p.rooms[0], rL = p.rooms[p.rooms.length - 1], tx = r0.x - 3, tw = rL.x + rL.w + 3 - tx;
+    rect(ctx, c.soffitD, tx, p.roomY - 5, tw, 5); rect(ctx, c.soffit, tx, p.roomY - 4, tw, 3); rect(ctx, c.soffitL, tx, p.roomY - 4, tw, 1);
+    for (const rm of p.rooms) {
+      const rp = roomPalette(rm, dark), fY = rm.y + rm.h - 10;
+      // Theme upper wall + wainscot + room floor + cozy center rug.
+      rect(ctx, rp.wall, rm.x, rm.y, rm.w, fY - rm.y);
+      if (!rm.boss) {
+        rect(ctx, rp.wain, rm.x, fY - 22, rm.w, 22);
+        rect(ctx, 'rgba(255,255,255,0.22)', rm.x, fY - 22, rm.w, 1);
+        rect(ctx, 'rgba(0,0,0,0.12)', rm.x, fY - 21, rm.w, 1);
+      }
+      rect(ctx, rp.floor, rm.x, fY, rm.w, 10);
+      rect(ctx, 'rgba(0,0,0,0.14)', rm.x, fY, rm.w, 1);
+      const rugW = Math.min(48, rm.w - 14), rugX = ri(rm.x + (rm.w - rugW) / 2);
+      rect(ctx, rp.rug, rugX, fY + 2, rugW, 6);
+      rect(ctx, 'rgba(255,255,255,0.16)', rugX + 2, fY + 3, rugW - 4, 1);
+      rect(ctx, c.aoSoft, rm.x, rm.y, rm.w, 3);
+
+      drawRoomDecor(ctx, rm, c);
+
+      // Hanging pendant lamp + smooth linear-gradient light cone (no dots!).
+      const midX = ri(rm.x + rm.w / 2);
+      rect(ctx, c.mullionD, midX, rm.y, 1, 7);
+      rect(ctx, c.brass[1], midX - 5, rm.y + 7, 11, 2); rect(ctx, c.brass[2], midX - 3, rm.y + 6, 7, 1);
+      if (rm.occupied) {
+        rect(ctx, c.lampRim, midX - 3, rm.y + 9, 7, 1);
+        const cone = ctx.createLinearGradient(0, rm.y + 9, 0, rm.y + rm.h);
+        cone.addColorStop(0, c.lampCore); cone.addColorStop(0.45, c.lampMid); cone.addColorStop(1, 'rgba(255,220,140,0)');
+        ctx.fillStyle = cone; ctx.beginPath(); ctx.moveTo(midX - 5, rm.y + 9); ctx.lineTo(midX + 6, rm.y + 9);
+        ctx.lineTo(rm.x + rm.w - 3, rm.y + rm.h); ctx.lineTo(rm.x + 3, rm.y + rm.h); ctx.closePath(); ctx.fill();
+      }
+      rect(ctx, c.aoSoft, rm.x, rm.y, 2, rm.h); rect(ctx, c.aoSoft, rm.x + rm.w - 2, rm.y, 2, rm.h);
+    }
+    for (let i = 0; i <= p.rooms.length; i++) { const wx = i === 0 ? r0.x - 3 : p.rooms[i - 1].x + p.rooms[i - 1].w; rect(ctx, c.mullionD, wx, p.roomY - 1, 3, p.roomH + 1); rect(ctx, c.mullion, wx + 1, p.roomY, 1, p.roomH); }
+  }
+
+  // Metal frame + two thin solid diagonal glass lines at 10% white (never over characters).
+  function drawRoomsGlassTrim(ctx, p, c) {
+    for (const rm of p.rooms) {
+      const clearL = rm.c ? ri(rm.x + rm.w / 2) - 20 : rm.x + rm.w + 1, clearR = rm.c ? clearL + 40 : rm.x + rm.w + 1;
+      rect(ctx, c.mullionD, rm.x, rm.y, rm.w, 2);
+      if (rm.plate || rm.boss) {
+        const sideW = rm.c ? Math.min(clearL - rm.x, rm.x + rm.w - clearR) - 2 : 8, plateW = Math.min(8, Math.max(0, sideW));
+        const pCol = rm.plate || c.brass[3], pBorder = rm.plate ? c.mullionD : c.brass[1];
+        if (plateW >= 5) { const px = rm.doorRight ? rm.x + 1 : rm.x + rm.w - 1 - plateW; rect(ctx, pBorder, px, rm.y + 5, plateW, 4); rect(ctx, pCol, px + 1, rm.y + 6, plateW - 2, 2); }
+        else rect(ctx, pCol, rm.doorRight ? rm.x + 2 : rm.x + rm.w - 12, rm.y - 4, 10, 2);
+      }
+      const drawPanel = (px, pw, isDoor) => {
+        if (pw < 5) return;
+        rect(ctx, isDoor ? c.mullion : c.mullionL, px === rm.x ? px + pw - 1 : px, rm.y + 2, 1, rm.h - 2);
+        if (isDoor) rect(ctx, c.mullionL, px === rm.x ? px + pw - 3 : px + 2, rm.y + Math.floor(rm.h * 0.52), 1, 7);
+        if (pw >= 12) {
+          ctx.save(); ctx.strokeStyle = c.glassLine; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(px + 2, rm.y + 12); ctx.lineTo(px + 10, rm.y + 4);
+          ctx.moveTo(px + 5, rm.y + 16); ctx.lineTo(px + 12, rm.y + 9); ctx.stroke(); ctx.restore();
         }
-      }
-    }
-    drawMullions(ctx, p, win);
-    // Bottom sill.
-    box(ctx, p.edge, p.frame, win.x - 1, win.y + win.h - 2, win.w + 2, 3);
-  }
-
-  function drawMullions(ctx, p, win) {
-    const gx = win.x + 2;
-    const gy = win.y + 2;
-    const gw = win.w - 4;
-    const gh = win.h - 4;
-    for (let i = 1; i < win.panes; i++) {
-      const mx = gx + Math.round((gw * i) / win.panes);
-      r(ctx, p.frame, mx, gy, 2, gh);
-    }
-    const my = gy + Math.round(gh * 0.56);
-    r(ctx, p.frame, gx, my, gw, 2);
-  }
-
-  function drawClock(ctx, p, clock, hour, minute) {
-    const cx = clock.cx;
-    const cy = clock.cy;
-    const rad = clock.rad;
-    for (let dy = -rad; dy <= rad; dy++) {
-      const span = Math.floor(Math.sqrt(rad * rad - dy * dy));
-      r(ctx, p.edge, cx - span, cy + dy, span * 2 + 1, 1);
-    }
-    const ri = rad - 1;
-    for (let dy = -ri; dy <= ri; dy++) {
-      const span = Math.floor(Math.sqrt(ri * ri - dy * dy));
-      r(ctx, p.clock, cx - span, cy + dy, span * 2 + 1, 1);
-    }
-    // Four cardinal ticks.
-    r(ctx, p.woodShade, cx, cy - ri + 1, 1, 1);
-    r(ctx, p.woodShade, cx, cy + ri - 1, 1, 1);
-    r(ctx, p.woodShade, cx - ri + 1, cy, 1, 1);
-    r(ctx, p.woodShade, cx + ri - 1, cy, 1, 1);
-    // Hands showing the time passed as parameters.
-    const h = ((Math.floor(Number(hour) || 0) % 12) + 12) % 12;
-    const m = ((Math.floor(Number(minute) || 0) % 60) + 60) % 60;
-    const minAngle = ((m / 60) * Math.PI * 2) - Math.PI / 2;
-    const hourAngle = (((h + m / 60) / 12) * Math.PI * 2) - Math.PI / 2;
-    const minLen = Math.max(3, rad - 2);
-    const hourLen = Math.max(2, rad - 4);
-    pixelLine(ctx, p.clockHand, cx, cy, cx + Math.cos(minAngle) * minLen, cy + Math.sin(minAngle) * minLen);
-    pixelLine(ctx, p.clockHand, cx, cy, cx + Math.cos(hourAngle) * hourLen, cy + Math.sin(hourAngle) * hourLen);
-    r(ctx, p.pot, cx, cy, 1, 1);
-  }
-
-  function drawBookshelf(ctx, p, shelf) {
-    box(ctx, p.edge, p.wood, shelf.x, shelf.y, shelf.w, shelf.h);
-    r(ctx, p.woodShade, shelf.x + 2, shelf.y + 2, shelf.w - 4, shelf.h - 4);
-    const colors = [p.bookA, p.bookB, p.bookC, p.bookD];
-    const shelves = [shelf.y + 11, shelf.y + 22, shelf.y + 32];
-    for (let i = 0; i < shelves.length; i++) {
-      const sy = shelves[i];
-      if (i < 2) r(ctx, p.wood, shelf.x + 1, sy, shelf.w - 2, 2);
-      const bookH = 8;
-      let bx = shelf.x + 3;
-      const limit = i === 1 ? shelf.x + shelf.w - 8 : shelf.x + shelf.w - 3;
-      let k = i * 2;
-      while (bx + 3 <= limit) {
-        const bw = (k % 3 === 0 && bx + 4 <= limit) ? 4 : 3;
-        const bh = k % 2 === 0 ? bookH : bookH - 2;
-        const col = colors[k % colors.length];
-        r(ctx, col, bx, sy - bh, bw, bh);
-        r(ctx, p.edge, bx + bw - 1, sy - bh, 1, bh);
-        bx += bw;
-        k++;
-      }
-    }
-    // Small plant on top of the bookshelf.
-    const px = shelf.x + Math.floor(shelf.w / 2) - 4;
-    const py = shelf.y;
-    box(ctx, p.edge, p.pot, px + 1, py - 4, 6, 4);
-    r(ctx, p.leaf, px, py - 7, 8, 3);
-    r(ctx, p.leafShade, px + 2, py - 9, 4, 2);
-  }
-
-  function drawCoffeeStation(ctx, p, coffee) {
-    // Counter.
-    box(ctx, p.edge, p.wood, coffee.x, coffee.y, coffee.w, coffee.h);
-    r(ctx, p.woodLight, coffee.x + 1, coffee.y + 1, coffee.w - 2, 2);
-    // Cabinet doors.
-    const half = Math.floor((coffee.w - 4) / 2);
-    r(ctx, p.woodShade, coffee.x + 2 + half, coffee.y + 4, 1, coffee.h - 6);
-    r(ctx, p.coffeeLight, coffee.x + half, coffee.y + 7, 1, 2);
-    r(ctx, p.coffeeLight, coffee.x + 4 + half, coffee.y + 7, 1, 2);
-    // Coffee maker.
-    const mw = 10;
-    const mh = 11;
-    const mx = coffee.x + 4;
-    const my = coffee.y - mh;
-    box(ctx, p.edge, p.coffeeBody, mx, my, mw, mh);
-    r(ctx, p.coffeeLight, mx + 1, my + 1, mw - 2, 2);
-    r(ctx, p.coffeeDark, mx + 2, my + 4, 6, 5);
-    // Carafe with coffee.
-    r(ctx, p.steam, mx + 3, my + 5, 4, 4);
-    r(ctx, p.coffeeLiq, mx + 3, my + 7, 4, 2);
-    // Mugs on the counter next to the machine.
-    if (coffee.w >= 26) {
-      box(ctx, p.edge, p.mug, mx + 14, coffee.y - 4, 4, 4);
-      box(ctx, p.edge, p.mug2, mx + 19, coffee.y - 4, 4, 4);
-    } else {
-      box(ctx, p.edge, p.mug, mx + 12, coffee.y - 4, 4, 4);
-    }
-  }
-
-  function drawLamp(ctx, p, lamp) {
-    r(ctx, p.edge, lamp.x, 0, 1, lamp.cordH);
-    box(ctx, p.edge, p.lamp, lamp.x - 5, lamp.cordH, 11, 5);
-    r(ctx, p.lampLight, lamp.x - 4, lamp.cordH + 4, 9, 1);
-  }
-
-  function drawSofa(ctx, p, sofa) {
-    // Soft shadow under the sofa.
-    r(ctx, p.floorShadow, sofa.x + 1, sofa.bottom - 1, sofa.w - 2, 2);
-    // Backrest.
-    box(ctx, p.edge, p.sofa, sofa.x + 3, sofa.backY, sofa.w - 6, sofa.seatY - sofa.backY + 1);
-    const cushionCount = sofa.w >= 84 ? 3 : 2;
-    const cushionW = Math.floor((sofa.w - 8) / cushionCount);
-    for (let i = 1; i < cushionCount; i++) {
-      r(ctx, p.sofaShade, sofa.x + 4 + i * cushionW, sofa.backY + 2, 1, sofa.seatY - sofa.backY - 2);
-    }
-    r(ctx, p.sofaLight, sofa.x + 4, sofa.backY + 1, sofa.w - 8, 2);
-    // Seat.
-    box(ctx, p.edge, p.sofa, sofa.x + 2, sofa.seatY, sofa.w - 4, sofa.bottom - sofa.seatY - 1);
-    r(ctx, p.sofaShade, sofa.x + 4, sofa.bottom - 3, sofa.w - 8, 1);
-    for (let i = 1; i < cushionCount; i++) {
-      r(ctx, p.sofaShade, sofa.x + 4 + i * cushionW, sofa.seatY + 1, 1, sofa.bottom - sofa.seatY - 3);
-    }
-    // Armrests.
-    box(ctx, p.edge, p.sofaShade, sofa.x, sofa.seatY - 6, 5, sofa.bottom - (sofa.seatY - 6) - 1);
-    box(ctx, p.edge, p.sofaShade, sofa.x + sofa.w - 5, sofa.seatY - 6, 5, sofa.bottom - (sofa.seatY - 6) - 1);
-    // Wooden feet.
-    r(ctx, p.woodShade, sofa.x + 3, sofa.bottom - 1, 3, 2);
-    r(ctx, p.woodShade, sofa.x + sofa.w - 6, sofa.bottom - 1, 3, 2);
-  }
-
-  function drawRug(ctx, p, rug) {
-    r(ctx, p.rugDark, rug.x, rug.y, rug.w, rug.h);
-    r(ctx, p.rug, rug.x + 2, rug.y + 2, rug.w - 4, rug.h - 4);
-    r(ctx, p.rugLight, rug.x + 4, rug.y + 4, rug.w - 8, rug.h - 8);
-    r(ctx, p.rug, rug.x + 6, rug.y + 6, rug.w - 12, rug.h - 12);
-    // Subtle center motif.
-    const cx = rug.x + Math.floor(rug.w / 2);
-    const cy = rug.y + Math.floor(rug.h / 2);
-    r(ctx, p.rugDark, cx - 10, cy - 1, 20, 2);
-    r(ctx, p.rugDark, cx - 4, cy - 4, 8, 8);
-    r(ctx, p.rugLight, cx - 2, cy - 2, 4, 4);
-    // Side fringe.
-    for (let y = rug.y + 3; y < rug.y + rug.h - 2; y += 4) {
-      r(ctx, p.rugLight, rug.x - 1, y, 1, 2);
-      r(ctx, p.rugLight, rug.x + rug.w, y, 1, 2);
-    }
-  }
-
-  function drawCoffeeTable(ctx, p, table) {
-    r(ctx, p.floorShadow, table.x + 1, table.y + table.h - 1, table.w - 2, 2);
-    // Legs.
-    r(ctx, p.woodShade, table.x + 3, table.y + 5, 2, table.h - 5);
-    r(ctx, p.woodShade, table.x + table.w - 5, table.y + 5, 2, table.h - 5);
-    // Tabletop.
-    box(ctx, p.edge, p.woodLight, table.x, table.y, table.w, 6);
-    r(ctx, p.wood, table.x + 1, table.y + 4, table.w - 2, 1);
-    // Two resting mugs.
-    box(ctx, p.edge, p.mug, table.x + 9, table.y - 3, 4, 4);
-    box(ctx, p.edge, p.mug2, table.x + table.w - 14, table.y - 3, 4, 4);
-  }
-
-  // Desks with OFF monitors and tucked chairs signal the end of work.
-  function drawDesk(ctx, p, desk) {
-    const topY = desk.bottom - 14;
-    const monW = desk.w >= 34 ? 18 : 14;
-    const monH = desk.w >= 34 ? 12 : 10;
-    const monX = desk.x + Math.floor((desk.w - monW) / 2);
-    const monY = topY - monH - 2;
-
-    // Monitor turned off.
-    box(ctx, p.edge, p.monitor, monX, monY, monW, monH);
-    r(ctx, p.screen, monX + 2, monY + 2, monW - 4, monH - 4);
-    // Diagonal dark glare (no lit pixels).
-    r(ctx, p.glare, monX + 3, monY + 3, 2, 1);
-    r(ctx, p.glare, monX + 4, monY + 4, 2, 1);
-    // Monitor stand.
-    r(ctx, p.edge, monX + Math.floor(monW / 2) - 1, monY + monH, 2, 2);
-    r(ctx, p.edge, monX + Math.floor(monW / 2) - 3, topY - 1, 6, 1);
-
-    // Shadow.
-    r(ctx, p.floorShadow, desk.x + 1, desk.bottom - 1, desk.w - 2, 2);
-    // Legs.
-    r(ctx, p.edge, desk.x + 2, topY + 4, 2, desk.bottom - topY - 4);
-    r(ctx, p.edge, desk.x + desk.w - 4, topY + 4, 2, desk.bottom - topY - 4);
-    // Desktop.
-    box(ctx, p.edge, p.desk, desk.x, topY, desk.w, 5);
-    r(ctx, p.deskLight, desk.x + 1, topY + 1, desk.w - 2, 1);
-
-    // Chair tucked under the desk.
-    const chW = desk.w >= 34 ? 14 : 11;
-    const chX = desk.x + Math.floor((desk.w - chW) / 2);
-    const chY = topY + 5;
-    box(ctx, p.edge, p.chair, chX, chY, chW, 7);
-    r(ctx, p.edge, chX + 2, desk.bottom - 2, 2, 2);
-    r(ctx, p.edge, chX + chW - 4, desk.bottom - 2, 2, 2);
-  }
-
-  function drawPlant(ctx, p, plant) {
-    const potH = plant.w >= 14 ? 9 : 7;
-    const potY = plant.bottom - potH;
-    r(ctx, p.floorShadow, plant.x + 1, plant.bottom - 1, plant.w - 2, 2);
-    box(ctx, p.edge, p.pot, plant.x + 1, potY, plant.w - 2, potH);
-    box(ctx, p.edge, p.pot, plant.x, potY, plant.w, 3);
-    r(ctx, p.potShade, plant.x + 2, potY + 3, plant.w - 4, 1);
-    const cx = plant.x + Math.floor(plant.w / 2);
-    r(ctx, p.edge, cx, potY - 12, 1, 12);
-    // Flat layered foliage.
-    r(ctx, p.leafShade, cx - 7, potY - 7, 6, 4);
-    r(ctx, p.leaf, cx + 1, potY - 8, 6, 4);
-    r(ctx, p.leaf, cx - 6, potY - 12, 6, 4);
-    r(ctx, p.leafShade, cx + 1, potY - 13, 5, 4);
-    r(ctx, p.leaf, cx - 3, potY - 17, 6, 5);
-    r(ctx, p.edge, cx - 3, potY - 18, 6, 1);
-  }
-
-  function drawBackground(ctx, width, height, hour, minute, dark, night) {
-    const p = getTones(dark, night);
-    const s = layoutRoom(width, height);
-
-    // Wall and subtle stripes.
-    r(ctx, p.wall, 0, 0, width, s.wallH);
-    for (let x = 8; x < width; x += 16) r(ctx, p.stripe, x, 0, 2, s.wallH);
-
-    // Chair rail and lower wainscoting.
-    const lamY = s.wallH - 18;
-    r(ctx, p.trim, 0, lamY, width, 2);
-    r(ctx, p.wainscot, 0, lamY + 2, width, 13);
-    r(ctx, p.baseboard, 0, s.wallH - 3, width, 3);
-    r(ctx, p.floorLine, 0, s.wallH, width, 1);
-
-    // Wood floor with staggered plank seams.
-    r(ctx, p.floor, 0, s.wallH + 1, width, height - s.wallH - 1);
-    for (let y = s.wallH + 9, row = 0; y < height; y += 9, row++) {
-      r(ctx, p.plank, 0, y, width, 1);
-      for (let x = row % 2 ? 14 : 28; x < width; x += 28) {
-        r(ctx, p.plank, x, y - 8, 1, 8);
-      }
-    }
-
-    drawWindowBase(ctx, p, s.win, night);
-    drawLamp(ctx, p, s.lamp);
-    drawClock(ctx, p, s.clock, hour, minute);
-    drawBookshelf(ctx, p, s.shelf);
-    drawCoffeeStation(ctx, p, s.coffee);
-    drawDesk(ctx, p, s.desk1);
-    drawDesk(ctx, p, s.desk2);
-    drawSofa(ctx, p, s.sofa);
-    drawRug(ctx, p, s.rug);
-    drawCoffeeTable(ctx, p, s.table);
-    drawPlant(ctx, p, s.plant);
-    if (s.plantCorner) drawPlant(ctx, p, s.plantCorner);
-  }
-
-  // Animated ambient layer (cloud or stars, coffee maker steam, and mug wisp).
-  function drawAmbient(ctx, s, p, n, night) {
-    const win = s.win;
-    const gx = win.x + 2;
-    const gy = win.y + 2;
-    const gw = win.w - 4;
-    const gh = win.h - 4;
-
-    if (!night) {
-      // Slow cloud drifting across the pane.
-      const span = gw + 14;
-      const rawX = Math.floor(n / 6) % span - 10;
-      const cy = gy + 4;
-      const clip = (x, y, w, h) => {
-        const x0 = Math.max(gx, x);
-        const x1 = Math.min(gx + gw, x + w);
-        if (x1 > x0) r(ctx, p.cloud, x0, y, x1 - x0, h);
       };
-      clip(gx + rawX + 2, cy, 6, 2);
-      clip(gx + rawX, cy + 2, 10, 2);
-      drawMullions(ctx, p, win);
-    } else {
-      // Soft twinkle on two stars.
-      const phase = Math.floor(n / 10) % 4;
-      const ex1 = gx + 11;
-      const ey1 = gy + 9;
-      const ex2 = gx + 27;
-      const ey2 = gy + 13;
-      if (ex1 < gx + gw - 2) r(ctx, phase === 0 ? p.sky : p.starA, ex1, ey1, 1, 1);
-      if (ex2 < gx + gw - 2) r(ctx, phase === 2 ? p.sky : p.starB, ex2, ey2, 1, 1);
+      const lw = Math.min(clearL - rm.x, rm.c ? rm.w : Math.floor(rm.w * 0.56)), dx = rm.c ? clearR : rm.x + lw, dw = rm.x + rm.w - dx;
+      drawPanel(rm.x, lw, !rm.doorRight); drawPanel(dx, dw, rm.doorRight);
+      rect(ctx, c.mullion, rm.x, rm.y + rm.h - 1, Math.max(0, lw), 1); if (!rm.c) rect(ctx, c.mullion, dx, rm.y + rm.h - 1, dw, 1);
     }
-
-    // Gentle steam rising from the coffee maker.
-    const steamPhase = Math.floor(n / 3) % 6;
-    const vx = s.coffee.x + 7;
-    const vy = s.coffee.y - 12;
-    r(ctx, p.steam, vx + (steamPhase % 2), vy - steamPhase, 1, 2);
-    r(ctx, p.steam, vx + 2 - ((steamPhase + 1) % 2), vy - ((steamPhase + 3) % 6), 1, 2);
-
-    // Tiny wisp of steam above the mug on the coffee table.
-    const cupPhase = Math.floor((n + 3) / 4) % 5;
-    const tx = s.table.x + 11;
-    const ty = s.table.y - 4;
-    r(ctx, p.steam, tx + (cupPhase % 2), ty - cupPhase, 1, 1);
   }
 
-  // Deterministic back-and-forth walk path with pauses to look around.
-  function walkPath(n, idx, minX, maxX, startPause) {
-    const x0 = Math.round(minX);
-    const x1 = Math.round(maxX);
-    const dist = Math.max(8, x1 - x0);
-    const speed = 3; // 1 px every 3 ticks (calm pace)
-    const move = dist * speed;
-    const pause = 18;
-    const cycle = (move + pause) * 2;
-    const offset = ((idx * 37) + startPause) % cycle;
-    const t = (n + offset) % cycle;
-
-    if (t < move) {
-      const step = Math.floor(t / speed);
-      return { x: x0 + step, dir: 1, walking: true, stepPhase: Math.floor(t / 3) % 4 };
-    }
-    if (t < move + pause) {
-      return { x: x1, dir: t > move + pause / 2 ? -1 : 1, walking: false, stepPhase: 0 };
-    }
-    if (t < move * 2 + pause) {
-      const dt = t - (move + pause);
-      const step = Math.floor(dt / speed);
-      return { x: x1 - step, dir: -1, walking: true, stepPhase: Math.floor(dt / 3) % 4 };
-    }
-    return { x: x0, dir: t > move * 2 + pause * 1.5 ? 1 : -1, walking: false, stepPhase: 0 };
+  function drawNoticeBoard(ctx, x, y, c) {
+    shadow(ctx, c.shade, x + 1, y + 30, 28, 3);
+    rect(ctx, c.wood[0], x + 3, y + 20, 2, 12); rect(ctx, c.wood[0], x + 23, y + 20, 2, 12); rect(ctx, c.wood[1], x + 3, y + 26, 22, 2);
+    box(ctx, c.wood[0], c.oak[2], x, y, 28, 22);
+    rect(ctx, c.waitRug[3], x + 3, y + 4, 5, 5); rect(ctx, c.paper, x + 10, y + 3, 7, 8); rect(ctx, c.teal[4], x + 19, y + 5, 5, 5);
+    rect(ctx, c.terra[3], x + 4, y + 12, 6, 6); rect(ctx, c.paper, x + 13, y + 13, 10, 5); rect(ctx, c.metal[3], x + 15, y + 15, 6, 1);
   }
 
-  // Assigns roles, chores, and positions based on the number of characters.
-  function planCharacters(looks, s, width, height, n) {
-    const total = looks.length;
-    if (total === 0) return [];
+  function drawArmchair(ctx, x, y, c) {
+    shadow(ctx, c.shade, x, y + 24, 28, 4);
+    rect(ctx, c.wood[0], x + 4, y + 22, 3, 4); rect(ctx, c.wood[0], x + 21, y + 22, 3, 4);
+    box(ctx, c.terra[0], c.terra[2], x + 3, y, 22, 13); rect(ctx, c.terra[3], x + 4, y + 1, 20, 3);
+    box(ctx, c.terra[0], c.terra[1], x + 3, y + 12, 22, 10); rect(ctx, c.terra[3], x + 6, y + 13, 16, 6);
+    box(ctx, c.terra[0], c.terra[2], x, y + 6, 6, 16); box(ctx, c.terra[0], c.terra[2], x + 22, y + 6, 6, 16);
+    box(ctx, c.cream[0], c.cream[2], x + 9, y + 7, 10, 7); rect(ctx, c.cream[3], x + 10, y + 8, 6, 2);
+  }
 
-    // Single character case: sipping coffee beside the sofa.
-    if (total === 1) {
-      return [{
-        idx: 0,
-        look: looks[0],
-        role: 'chore',
-        chore: 'coffee',
-        x: Math.max(24, s.sofa.x - 14),
-        y: s.wallH + 14,
-        dir: 1,
-        walking: false,
-        stepPhase: 0,
-      }];
+  function drawRoundSideTable(ctx, x, y, c) {
+    shadow(ctx, c.shade, x + 1, y + 14, 12, 3);
+    rect(ctx, c.wood[0], x + 3, y + 8, 2, 7); rect(ctx, c.wood[0], x + 9, y + 8, 2, 7);
+    rect(ctx, c.wood[0], x + 1, y + 3, 12, 5); rect(ctx, c.wood[3], x, y + 4, 14, 3); rect(ctx, c.wood[4], x + 2, y + 3, 10, 2);
+    rect(ctx, c.cream[3], x + 5, y, 4, 4); rect(ctx, c.wood[0], x + 6, y + 1, 2, 1);
+  }
+
+  function drawFurniture(ctx, W, H, p, c) {
+    const F = p.floor;
+    if (p.loungeRug) {
+      const r = p.loungeRug; shadow(ctx, c.shade, r.x + 1, r.y + 2, r.w, r.h); box(ctx, c.rug[0], c.rug[2], r.x, r.y, r.w, r.h);
+      rect(ctx, c.rug[4], r.x + 3, r.y + 3, r.w - 6, r.h - 6); rect(ctx, c.rug[2], r.x + 4, r.y + 4, r.w - 8, r.h - 8);
+      ctx.fillStyle = c.rug[3]; for (let rx = r.x + 9; rx < r.x + r.w - 9; rx += 14) { ctx.fillRect(rx, r.y + ri(r.h / 2) - 1, 3, 2); ctx.fillRect(rx + 1, r.y + ri(r.h / 2) - 2, 1, 4); }
+      ctx.fillStyle = c.rug[4]; for (let fy = r.y + 2; fy < r.y + r.h - 2; fy += 3) { ctx.fillRect(r.x - 2, fy, 2, 1); ctx.fillRect(r.x + r.w, fy, 2, 1); }
     }
-
-    const roles = looks.map((_, i) => {
-      const base = i % 3;
-      if (base === 0) return 'rest';
-      if (base === 1) return 'chore';
-      return 'walk';
-    });
-
-    // With 12 characters, turn the last walker into a 5th chore
-    // so all 5 decorative chores appear while keeping ~1/3 balance.
-    if (total === 12) roles[11] = 'chore';
-
-    let restCount = 0;
-    let taskCount = 0;
-    let walkCount = 0;
-    for (let i = 0; i < total; i++) {
-      if (roles[i] === 'rest') restCount++;
-      else if (roles[i] === 'chore') taskCount++;
-      else walkCount++;
+    if (p.sofa) {
+      const s = p.sofa; shadow(ctx, c.shade, s.x - 2, s.y + s.h - 1, s.w + 4, 4);
+      rect(ctx, c.wood[0], s.x + 4, s.y + s.h - 2, 3, 4); rect(ctx, c.wood[0], s.x + s.w - 7, s.y + s.h - 2, 3, 4);
+      box(ctx, c.teal[0], c.teal[2], s.x + 4, s.y, s.w - 8, 15); rect(ctx, c.teal[3], s.x + 5, s.y + 1, s.w - 10, 3); rect(ctx, c.teal[4], s.x + 6, s.y + 1, s.w - 12, 1); rect(ctx, c.teal[1], s.x + ri(s.w / 2), s.y + 3, 1, 11);
+      box(ctx, c.teal[0], c.teal[1], s.x + 4, s.y + 14, s.w - 8, 12); rect(ctx, c.teal[3], s.x + 8, s.y + 15, s.w - 16, 7); rect(ctx, c.teal[4], s.x + 9, s.y + 15, s.w - 18, 1); rect(ctx, c.teal[1], s.x + ri(s.w / 2), s.y + 15, 1, 9);
+      box(ctx, c.teal[0], c.teal[2], s.x - 2, s.y + 7, 10, 19); rect(ctx, c.teal[3], s.x - 1, s.y + 8, 8, 2);
+      box(ctx, c.teal[0], c.teal[2], s.x + s.w - 8, s.y + 7, 10, 19); rect(ctx, c.teal[3], s.x + s.w - 7, s.y + 8, 8, 2);
+      rect(ctx, c.cream[1], s.x + s.w - 7, s.y + 7, 6, 12); rect(ctx, c.cream[3], s.x + s.w - 6, s.y + 7, 4, 10); rect(ctx, c.terra[2], s.x + s.w - 6, s.y + 15, 4, 1);
+      box(ctx, c.terra[0], c.terra[2], s.x + 8, s.y + 10, 9, 8); rect(ctx, c.terra[3], s.x + 9, s.y + 11, 5, 2);
+      box(ctx, c.cream[0], c.cream[2], s.x + s.w - 17, s.y + 10, 9, 8); rect(ctx, c.cream[3], s.x + s.w - 16, s.y + 11, 5, 2);
     }
-
-    const hasSweep = taskCount >= 5;
-
-    // Rest spots (sofa and rug).
-    const restSlots = s.compact
-      ? [
-          { x: s.sofa.x + 16, y: s.wallH + 3, dir: 1 },
-          { x: s.sofa.x + s.sofa.w - 16, y: s.wallH + 3, dir: -1 },
-          { x: restCount >= 4 ? Math.round(width / 2) - 19 : Math.round(width / 2), y: s.wallH + 44, dir: 1 },
-          { x: Math.round(width / 2) + 19, y: s.wallH + 44, dir: -1 },
-        ]
-      : [
-          { x: s.sofa.x + 26, y: s.wallH + 3, dir: 1 },
-          { x: s.sofa.x + s.sofa.w - 26, y: s.wallH + 3, dir: -1 },
-          { x: s.rug.x + 18, y: s.wallH + (height >= 126 ? 35 : 32), dir: 1 },
-          { x: s.rug.x + s.rug.w - 18, y: s.wallH + (height >= 126 ? 35 : 32), dir: -1 },
-        ];
-
-    // Decorative chore spots.
-    const choreSlots = s.compact
-      ? {
-          coffee: { x: s.coffee.x + 20, y: s.wallH + 14, dir: -1 },
-          water: { x: s.plant.x + 28, y: s.plant.bottom + 2, dir: -1 },
-          plane: { x: Math.min(width - 48, s.sofa.x + s.sofa.w + 14), y: s.wallH + 14, dir: 1 },
-          book: { x: s.shelf.x + s.shelf.w + 2, y: s.wallH + 6, dir: -1 },
-          sweep: { x: 46, y: height - 8, dir: 1 },
-        }
-      : {
-          coffee: { x: s.coffee.x + s.coffee.w + 2, y: s.wallH + 14, dir: -1 },
-          water: { x: s.plant.x - 16, y: s.wallH + 14, dir: 1 },
-          plane: { x: s.desk1.x + 4, y: s.wallH + 14, dir: 1 },
-          book: { x: s.shelf.x + s.shelf.w + 6, y: s.wallH + 8, dir: -1 },
-          sweep: { x: 58, y: height - 8, dir: 1 },
-        };
-    // With 4+ chores in compact mode, move `water` next to the right plant
-    // so it does not overlap `book`.
-    if (s.compact && taskCount >= 4 && s.plantCorner) {
-      choreSlots.water = { x: s.plantCorner.x - 18, y: s.plantCorner.bottom + 2, dir: 1 };
+    if (p.table) {
+      const t = p.table; shadow(ctx, c.shade, t.x + 1, t.y + t.h - 2, t.w - 2, 4);
+      rect(ctx, c.wood[0], t.x + 3, t.y + t.h - 3, 2, 4); rect(ctx, c.wood[0], t.x + t.w - 5, t.y + t.h - 3, 2, 4);
+      box(ctx, c.wood[0], c.wood[3], t.x, t.y, t.w, t.h - 3); rect(ctx, c.wood[4], t.x + 1, t.y + 1, t.w - 2, 2); rect(ctx, c.wood[1], t.x + 1, t.y + t.h - 5, t.w - 2, 1);
+      rect(ctx, c.paper, t.x + 5, t.y + 3, 10, 5); rect(ctx, c.teal[2], t.x + 6, t.y + 4, 4, 3); rect(ctx, c.terra[2], t.x + 12, t.y + 4, 6, 4);
+      rect(ctx, c.cream[3], t.x + t.w - 12, t.y + 3, 4, 4); rect(ctx, c.wood[0], t.x + t.w - 11, t.y + 4, 2, 1);
     }
+    if (!p.phone && p.sofa) {
+      const lx = Math.max(4, p.sofa.x - 14), ly = p.sofa.y + 24;
+      radialPool(ctx, lx + 6, ly - 8, 34, 28, c.lampCore, c.lampMid);
+      shadow(ctx, c.shade, lx + 1, ly - 1, 10, 3); rect(ctx, c.metal[0], lx + 2, ly - 1, 8, 2); rect(ctx, c.brass[1], lx + 5, ly - 24, 2, 23); rect(ctx, c.brass[2], lx + 5, ly - 24, 1, 22);
+      box(ctx, c.wood[1], c.cream[3], lx, ly - 32, 12, 9); rect(ctx, c.lampRim, lx + 2, ly - 25, 8, 2);
 
-    // Clear walking lanes.
-    const yLane1 = s.compact ? (height > 152 ? s.wallH + 70 : s.wallH + 58) : s.wallH + 38;
-    const yLane2 = s.compact ? height - 8 : height - 6;
-    const mid = Math.round(width / 2);
+      // Between sofa and waiting rug: fiddle-leaf plant + round side table + cozy armchair.
+      const plx = p.sofa.x + p.sofa.w + 5;
+      if (!p.wait || plx + 13 < p.from - 4) drawPlant(ctx, plx, p.sofa.y + 28, 'fiddle', c, true);
+      const stx = plx + 18, acx = stx + 16;
+      if (!p.wait || stx + 14 < p.from - 2) drawRoundSideTable(ctx, stx, p.sofa.y + 13, c);
+      if (!p.wait || acx + 28 < p.from - 2) drawArmchair(ctx, acx, p.sofa.y + 2, c);
 
-    const getLane = (wi) => {
-      if (s.compact) {
-        if (walkCount === 1) return { minX: 24, maxX: width - 24, y: yLane1 };
-        if (walkCount === 2) {
-          return wi === 0
-            ? { minX: 24, maxX: width - 24, y: yLane1 }
-            : { minX: 24, maxX: width - 24, y: yLane2 };
-        }
-        if (walkCount === 3) {
-          if (wi === 0) return { minX: 24, maxX: mid - 21, y: yLane1 };
-          if (wi === 1) return { minX: mid + 21, maxX: width - 24, y: yLane1 };
-          return { minX: hasSweep ? 96 : 24, maxX: width - 24, y: yLane2 };
-        }
-        if (wi === 0) return { minX: 24, maxX: mid - 21, y: yLane1 };
-        if (wi === 1) return { minX: mid + 21, maxX: width - 24, y: yLane1 };
-        if (wi === 2) return { minX: hasSweep ? 96 : 24, maxX: Math.max(108, mid - 18), y: yLane2 };
-        return { minX: mid + 21, maxX: width - 24, y: yLane2 };
+      // Credenza with books, framed print, and warm lamp.
+      if ((!p.wait && W >= 360) || (p.wait && p.from >= 224)) {
+        const cx = p.wait ? p.from - 62 : ri(W * 0.44), cy = F + 14;
+        radialPool(ctx, cx + 36, cy - 4, 24, 18, c.lampCore, c.lampMid);
+        shadow(ctx, c.shade, cx + 1, cy + 22, 48, 3); box(ctx, c.wood[0], c.wood[2], cx, cy + 4, 48, 18); rect(ctx, c.wood[4], cx - 1, cy + 2, 50, 3);
+        rect(ctx, c.wood[0], cx + 2, cy + 21, 2, 3); rect(ctx, c.wood[0], cx + 44, cy + 21, 2, 3);
+        box(ctx, c.wood[0], c.wood[1], cx + 3, cy + 7, 20, 12); drawBooks(ctx, cx + 5, cy + 9, 16, 8, c, 7);
+        rect(ctx, c.wood[0], cx + 26, cy + 7, 19, 12); rect(ctx, c.wood[3], cx + 27, cy + 8, 17, 10); rect(ctx, c.brass[2], cx + 30, cy + 12, 2, 2);
+        box(ctx, c.frame, c.cream[3], cx + 6, cy - 8, 10, 10); rect(ctx, c.teal[2], cx + 8, cy - 6, 6, 4);
+        rect(ctx, c.brass[1], cx + 32, cy - 5, 8, 7); rect(ctx, c.cream[3], cx + 30, cy - 9, 12, 5);
+        drawPlant(ctx, cx - 15, cy + 22, 'monstera', c, false);
+      }
+      // Standing notice board: center-right when nobody waits, open left rug edge when waiting.
+      if (!p.wait && W >= 400) drawNoticeBoard(ctx, ri(W * 0.64), F + 13, c);
+      else if (p.wait && W >= 380) {
+        const ny = Math.min(p.base - 34, F + 74);
+        const busy = p.out.some((s) => s.z === 1 && !s.room && !s.sit && s.x + 34 > 18 && s.x + 6 < 46 && s.y + 34 > ny && s.y + 6 < ny + 32);
+        /* the board would stand on the rug */
       }
 
-      // Wide mode (desktop).
-      if (walkCount === 1) return { minX: 30, maxX: width - 34, y: yLane2 };
-      if (walkCount === 2) {
-        return wi === 0
-          ? { minX: 26, maxX: s.rug.x - 18, y: yLane1 }
-          : { minX: 30, maxX: width - 34, y: yLane2 };
+      // Tall framing plants in lower-left and lower-right corners beside the text box.
+      if (W >= 428) {
+        drawPlant(ctx, 8, H - 14, 'monstera', c, false);
+        drawPlant(ctx, W - 22, H - 14, 'tall', c, false);
       }
-      if (walkCount === 3) {
-        if (wi === 0) return { minX: 26, maxX: s.rug.x - 18, y: yLane1 };
-        if (wi === 1) return { minX: s.rug.x + s.rug.w + 14, maxX: width - 28, y: yLane1 };
-        return { minX: hasSweep ? 116 : 30, maxX: width - 34, y: yLane2 };
-      }
-      if (wi === 0) return { minX: 26, maxX: s.rug.x - 18, y: yLane1 };
-      if (wi === 1) return { minX: s.rug.x + s.rug.w + 14, maxX: width - 28, y: yLane1 };
-      if (wi === 2) return { minX: hasSweep ? 116 : 30, maxX: mid - 24, y: yLane2 };
-      return { minX: mid + 24, maxX: width - 34, y: yLane2 };
-    };
+    } else if (p.phone && p.wait === 0) {
+      drawPlant(ctx, 4, F + 40, 'snake', c, false); drawPlant(ctx, W - 18, F + 40, 'monstera', c, false);
+    }
 
-    const list = [];
-    let ri = 0;
-    let ti = 0;
-    let wi = 0;
-
-    for (let i = 0; i < total; i++) {
-      const look = looks[i];
-      const role = roles[i];
-
-      if (role === 'rest') {
-        const slot = restSlots[ri % restSlots.length];
-        const extraX = ri >= restSlots.length ? 12 : 0;
-        list.push({
-          idx: i,
-          look,
-          role,
-          chore: null,
-          x: Math.min(width - 24, slot.x + extraX),
-          y: slot.y,
-          dir: slot.dir,
-          walking: false,
-          stepPhase: 0,
-        });
-        ri++;
-      } else if (role === 'chore') {
-        const chore = CHORES[ti % CHORES.length];
-        const slot = choreSlots[chore];
-        list.push({
-          idx: i,
-          look,
-          role,
-          chore,
-          x: slot.x,
-          y: slot.y,
-          dir: slot.dir,
-          walking: false,
-          stepPhase: 0,
-        });
-        ti++;
+    if (p.coffeeCorner) {
+      const k = p.coffeeCorner;
+      if (k.slim) {
+        // Slim coffee cart + water cooler along far-right edge when waiting rug is wide.
+        shadow(ctx, c.shade, k.x + 1, k.y + 30, k.w, 4);
+        radialPool(ctx, k.x + 14, k.y + 10, 26, 22, c.lampCore, c.lampMid);
+        box(ctx, c.wood[0], c.wood[2], k.x, k.y + 10, k.w, 22); rect(ctx, c.wood[4], k.x - 1, k.y + 8, k.w + 2, 4);
+        rect(ctx, c.brass[2], k.x + 10, k.y + 19, 2, 2); rect(ctx, c.brass[2], k.x + 16, k.y + 19, 2, 2);
+        box(ctx, c.metal[0], c.metal[2], k.x + 3, k.y - 7, 15, 16); rect(ctx, c.metal[4], k.x + 4, k.y - 6, 13, 2);
+        rect(ctx, c.metal[0], k.x + 6, k.y, 9, 8); rect(ctx, c.cream[3], k.x + 8, k.y + 4, 5, 4); rect(ctx, c.led, k.x + 5, k.y - 3, 2, 2);
+        rect(ctx, c.cream[3], k.x + 20, k.y + 3, 5, 5);
+        const wx = k.x + 7, wy = k.y + 42;
+        if (p.base - (wy + 28) >= 0) {
+          shadow(ctx, c.shade, wx + 1, wy + 29, 14, 3); box(ctx, c.metal[1], c.fridge, wx + 1, wy + 12, 12, 19);
+          rect(ctx, c.metal[0], wx + 4, wy + 15, 6, 4); rect(ctx, c.terra[2], wx + 4, wy + 16, 2, 1); rect(ctx, c.water, wx + 7, wy + 16, 2, 1);
+          box(ctx, c.metal[2], c.water, wx + 2, wy, 10, 12); rect(ctx, c.waterL, wx + 3, wy + 2, 3, 8);
+        }
       } else {
-        const lane = getLane(wi);
-        const pos = walkPath(n, i, lane.minX, lane.maxX, wi * 23);
-        list.push({
-          idx: i,
-          look,
-          role,
-          chore: null,
-          x: pos.x,
-          y: lane.y,
-          dir: pos.dir,
-          walking: pos.walking,
-          stepPhase: pos.stepPhase,
-        });
-        wi++;
-      }
-    }
-
-    return list;
-  }
-
-  // Paints a walking character: body drops 1 px while one foot lifts and the other stays planted.
-  function paintWalkingCharacter(look, step) {
-    const FEET = 31, HALF = SPRITE / 2, lift = step === 1 ? 0 : HALF, plant = HALF - lift;
-    spTmpCtx.clearRect(0, 0, SPRITE, SPRITE);
-    Characters.paint(spTmpCtx, look, 'done', 0, true);
-    spCtx.clearRect(0, 0, SPRITE, SPRITE);
-    spCtx.drawImage(spTmpCanvas, plant, FEET, HALF, 4, plant, FEET, HALF, 4);
-    spCtx.drawImage(spTmpCanvas, lift, FEET, HALF, 4, lift + 1, FEET - 1, HALF, 4);
-    spCtx.drawImage(spTmpCanvas, 0, 0, SPRITE, FEET, 0, 1, SPRITE, FEET);
-  }
-
-  function paintSprite(ch, n) {
-    const sleeping = ch.role === 'rest';
-    const slowFrame = Math.floor(n / 3) + (ch.idx % 2 ? 2 : 4);
-
-    if (ch.look && ch.look.character === 'dew') {
-      Characters.paint(spCtx, ch.look, sleeping ? 'idle' : 'done', sleeping ? slowFrame : Math.floor(n / 2), false);
-      return;
-    }
-
-    if (sleeping) {
-      Characters.paint(spCtx, ch.look, 'idle', slowFrame, false);
-      return;
-    }
-
-    if (ch.walking) {
-      if (ch.stepPhase === 0) {
-        paintWalkingCharacter(ch.look, 1);
-        return;
-      }
-      if (ch.stepPhase === 2) {
-        paintWalkingCharacter(ch.look, 2);
-        return;
-      }
-      Characters.paint(spCtx, ch.look, 'done', 0, true);
-      return;
-    }
-
-    // Friendly pose with no flag and no alert bubble (never 'working').
-    const frame = ch.chore === 'coffee' ? Math.floor(n / 6) : Math.floor(n / 4);
-    Characters.paint(spCtx, ch.look, 'done', frame, true);
-  }
-
-  function handAnchor(look) {
-    if (look && look.character === 'dew') return { hx: 35, hy: 22, lx: 4, ly: 22 };
-    return { hx: 35, hy: 16, lx: 8, ly: 26 };
-  }
-
-  // Chore props always sit beside the hand and never cover the face.
-  function drawChoreProp(ctx, p, ch, n, width, baseY) {
-    const anchor = handAnchor(ch.look);
-    const dir = ch.dir;
-    const xSprite = Math.round(ch.x) - 20;
-    const ySprite = Math.round(baseY);
-    const wx = (sx) => xSprite + (dir === 1 ? sx : SPRITE - 1 - sx);
-    const wy = (sy) => ySprite + sy;
-    const hx = wx(anchor.hx);
-    const hy = wy(anchor.hy);
-    const lx = wx(anchor.lx);
-    const ly = wy(anchor.ly);
-    const rectDir = (col, x, y, w, h) => {
-      const rx = dir === 1 ? x : x - w + 1;
-      r(ctx, col, rx, y, w, h);
-    };
-
-    if (ch.chore === 'coffee') {
-      const mx = hx + dir * 1;
-      const my = hy;
-      rectDir(p.edge, mx, my, 5, 5);
-      rectDir(p.mug, mx + dir, my + 1, 3, 3);
-      r(ctx, p.edge, mx + dir * 5, my + 1, 1, 3);
-      const steamPhase = Math.floor(n / 4) % 5;
-      r(ctx, p.steam, mx + dir * 2, my - 2 - steamPhase, 1, 2);
-      return;
-    }
-
-    if (ch.chore === 'water') {
-      const rx = hx + dir * 1;
-      const ry = hy;
-      rectDir(p.edge, rx, ry, 7, 5);
-      rectDir(p.can, rx + dir, ry + 1, 5, 3);
-      rectDir(p.canLight, rx + dir, ry + 1, 5, 1);
-      // Spout angled forward.
-      r(ctx, p.edge, rx + dir * 7, ry, 1, 2);
-      r(ctx, p.edge, rx + dir * 8, ry - 1, 1, 2);
-      r(ctx, p.can, rx + dir * 7, ry + 1, 1, 1);
-      // Falling water drops.
-      const t = (n + 4) % 32;
-      if (t < 20) {
-        const drop = t % 6;
-        const gx = rx + dir * 9;
-        r(ctx, p.water, gx, ry + 1 + drop, 1, 2);
-        r(ctx, p.water, gx + dir * 2, ry + 3 + ((drop + 3) % 6), 1, 2);
-        r(ctx, p.water, gx + dir, ry + 5 + ((drop + 1) % 6), 1, 2);
-      }
-      return;
-    }
-
-    // Paper plane gliding in an arc and landing inside the canvas bounds.
-    if (ch.chore === 'plane') {
-      const t = (n + 14) % 48; // Visible gliding mid-air at n = 0.
-      const maxDist = Math.max(18, Math.min(48, (dir === 1 ? width - 10 - hx : hx - 10)));
-      let px = hx + dir * 2;
-      let py = hy - 1;
-      if (t >= 10 && t < 34) {
-        const u = (t - 10) / 24;
-        px = Math.round(hx + dir * (2 + u * maxDist));
-        const arc = -Math.round(Math.sin(u * Math.PI) * 11) + Math.round(u * 16);
-        py = Math.min(ch.y - 3, Math.max(6, hy - 1 + arc));
-      } else if (t >= 34) {
-        px = hx + dir * (2 + maxDist);
-        py = ch.y - 2;
-      }
-      rectDir(p.edge, px, py, 6, 3);
-      rectDir(p.plane, px + dir, py + 1, 4, 1);
-      r(ctx, p.planeShade, px + dir * 2, py + 2, 2, 1);
-      return;
-    }
-
-    if (ch.chore === 'book') {
-      const t = (n + 6) % 36;
-      const offset = t < 18 ? Math.floor((t / 18) * 3) : Math.floor(((36 - t) / 18) * 3);
-      const bx = hx + dir * (1 + offset);
-      const by = hy - 1;
-      rectDir(p.edge, bx, by, 4, 6);
-      rectDir(p.bookB, bx + dir, by + 1, 2, 4);
-      r(ctx, p.mug, bx + dir * 2, by + 2, 1, 1);
-      return;
-    }
-
-    if (ch.chore === 'sweep') {
-      const t = n % 24;
-      const sway = Math.round(Math.sin((t / 24) * Math.PI * 2) * 2);
-      const floorY = ch.y - 1;
-      const tipX = lx - dir * (3 + sway);
-      // Broom handle.
-      pixelLine(ctx, p.broomShade, lx, ly, tipX, floorY - 3);
-      // Bristles on the floor.
-      r(ctx, p.edge, tipX - 3, floorY - 3, 6, 4);
-      r(ctx, p.broom, tipX - 2, floorY - 2, 4, 2);
-      r(ctx, p.broomShade, tipX - 2, floorY - 1, 4, 1);
-      if (t === 5 || t === 6 || t === 17 || t === 18) {
-        r(ctx, p.dust, tipX - dir * 4, floorY - 1, 2, 1);
+        shadow(ctx, c.shade, k.x + 1, k.y + 30, k.w, 4);
+        radialPool(ctx, k.x + k.w * 0.45, k.y + 12, k.w * 0.72, 28, c.lampCore, c.lampMid);
+        box(ctx, c.wood[0], c.wood[2], k.x, k.y + 10, k.w, 22); rect(ctx, c.wood[4], k.x - 2, k.y + 8, k.w + 4, 4); rect(ctx, c.wood[0], k.x + ri(k.w / 2), k.y + 14, 1, 16);
+        rect(ctx, c.brass[2], k.x + ri(k.w / 2) - 4, k.y + 19, 2, 2); rect(ctx, c.brass[2], k.x + ri(k.w / 2) + 3, k.y + 19, 2, 2);
+        box(ctx, c.metal[0], c.metal[2], k.x + 4, k.y - 8, 17, 17); rect(ctx, c.metal[4], k.x + 5, k.y - 7, 15, 3); rect(ctx, c.metal[0], k.x + 8, k.y, 9, 8); rect(ctx, c.cream[3], k.x + 10, k.y + 4, 5, 4);
+        rect(ctx, c.led, k.x + 6, k.y - 4, 2, 2); rect(ctx, c.ledOk, k.x + 17, k.y - 4, 2, 2);
+        rect(ctx, c.cream[3], k.x + 26, k.y + 3, 5, 5); rect(ctx, c.cream[1], k.x + 30, k.y + 4, 2, 3); rect(ctx, c.terra[2], k.x + 34, k.y + 3, 5, 5); if (k.w >= 50) rect(ctx, c.cream[2], k.x + 42, k.y + 1, 6, 7);
+        if (k.fridge) {
+          const fx = k.x + k.w + 4; shadow(ctx, c.shade, fx + 1, k.y + 30, 22, 4); box(ctx, c.metal[0], c.fridge, fx, k.y + 2, 22, 30);
+          rect(ctx, c.fridgeL, fx + 1, k.y + 3, 4, 28); rect(ctx, c.fridgeS, fx + 1, k.y + 12, 20, 1); rect(ctx, c.metal[2], fx + 17, k.y + 5, 2, 5); rect(ctx, c.metal[2], fx + 17, k.y + 15, 2, 7);
+          drawPlant(ctx, W - 16, F + 44, 'snake', c, false);
+        } else if (p.base - (F + 82) >= 4) drawPlant(ctx, W - 18, Math.min(p.base - 6, F + 82), 'snake', c, false);
+        if (!p.wait && W >= 380) {
+          const wx = k.x - 22, wy = k.y + 2; shadow(ctx, c.shade, wx + 1, wy + 29, 14, 3); box(ctx, c.metal[1], c.fridge, wx + 1, wy + 12, 12, 19);
+          rect(ctx, c.metal[0], wx + 4, wy + 15, 6, 4); rect(ctx, c.terra[2], wx + 4, wy + 16, 2, 1); rect(ctx, c.water, wx + 7, wy + 16, 2, 1); box(ctx, c.metal[2], c.water, wx + 2, wy, 10, 12); rect(ctx, c.waterL, wx + 3, wy + 2, 3, 8);
+        }
+        if (!p.wait && W >= 420 && p.base - (k.y + 72) >= 6) {
+          const px = k.x + 6, py = k.y + 44; shadow(ctx, c.shade, px + 1, py + 24, 36, 3); box(ctx, c.wood[0], c.wood[1], px, py + 8, 36, 16);
+          rect(ctx, c.wood[3], px, py + 7, 36, 2); box(ctx, c.metal[0], c.cream[2], px + 5, py - 2, 26, 11); rect(ctx, c.metal[1], px + 8, py + 3, 20, 4);
+          rect(ctx, c.paper, px + 11, py - 5, 14, 4); rect(ctx, c.paper, px + 11, py + 5, 14, 2); rect(ctx, c.ledOk, px + 26, py, 2, 2);
+        }
       }
     }
   }
 
-  function paint(ctx, opts) {
-    if (!ctx || !opts) return;
-    const width = Math.max(120, Math.round(Number(opts.width) || 190));
-    const height = Math.max(100, Math.round(Number(opts.height) || 148));
-    const looks = Array.isArray(opts.looks) ? opts.looks.slice(0, 12) : [];
-    const n = Math.max(0, Math.floor(Number(opts.n) || 0));
-    const h = ((Math.floor(Number(opts.hour) || 0) % 12) + 12) % 12;
-    const m = ((Math.floor(Number(opts.minute) || 0) % 60) + 60) % 60;
-    const dark = Boolean(opts.dark);
-    const night = isNight(Number(opts.hour) || 0);
+  function drawWaitingRug(ctx, p, c) {
+    if (!p.rug) return;
+    const r = p.rug; shadow(ctx, c.shade, r.x + 2, r.y + 3, r.w, r.h); box(ctx, c.waitRug[0], c.waitRug[2], r.x, r.y, r.w, r.h);
+    rect(ctx, c.waitRug[3], r.x + 2, r.y + 2, r.w - 4, 2); rect(ctx, c.waitRug[1], r.x + 2, r.y + r.h - 4, r.w - 4, 2);
+    rect(ctx, c.waitRug[4], r.x + 6, r.y + 4, r.w - 12, 1); rect(ctx, c.waitRug[1], r.x + 6, r.y + r.h - 5, r.w - 12, 1);
+    ctx.fillStyle = c.waitRug[4]; for (let y = r.y + 2; y < r.y + r.h - 2; y += 3) { ctx.fillRect(r.x - 2, y, 2, 1); ctx.fillRect(r.x + r.w, y, 2, 1); }
+  }
 
-    ensureCanvases(width, height);
+  function buildBackground(W, H, p, c, dark) {
+    bgCanvas.width = W; bgCanvas.height = H;
+    const g = bgCanvas.getContext('2d'); g.imageSmoothingEnabled = false;
+    drawWall(g, W, p, c); drawFloor(g, W, H, p, c, dark); drawRoomsBack(g, p, c, dark); drawFurniture(g, W, H, p, c); drawWaitingRug(g, p, c);
+  }
 
-    const key = width + 'x' + height + ':' + (dark ? 1 : 0) + (night ? 1 : 0) + ':' + h + ':' + m;
-    if (key !== bgKey) {
-      drawBackground(bgCtx, width, height, h, m, dark, night);
-      bgKey = key;
+  // ---------- Per-frame Subtle Life ----------
+
+  function paintWindowSky(ctx, p, c, f, dark) {
+    const w = p.windowBox; if (!w) return;
+    const ix = w.x + 2, iy = w.y + 2, iw = w.w - 4, ih = w.h - 4;
+    gradV(ctx, ix, iy, iw, ih, [[0, c.skyTop], [0.55, c.skyMid], [1, c.skyLow]]);
+    if (dark) {
+      rect(ctx, c.cloud, ix + iw - 18, iy + 6, 8, 8); rect(ctx, c.skyTop, ix + iw - 16, iy + 5, 7, 6);
+      for (let i = 0; i < 12; i++) if ((f + i * 7) % 48 > 3) rect(ctx, c.cloud, ix + 4 + ((i * 29) % Math.max(1, iw - 8)), iy + 3 + ((i * 13) % Math.max(1, ih - 20)), 1, 1);
+    } else {
+      const d = Math.floor(f / 8) % (iw + 40);
+      for (const [ox, oy, cw] of [[12, 7, 22], [58, 13, 18], [102, 6, 16]]) {
+        const cx = ix + ((ox + d) % (iw + 30)) - 20, x0 = Math.max(ix, cx), x1 = Math.min(ix + iw, cx + cw), tx0 = Math.max(ix, cx + 4), tx1 = Math.min(ix + iw, cx + cw - 5);
+        if (x1 > x0) { rect(ctx, c.cloud, x0, iy + oy, x1 - x0, 4); rect(ctx, c.cloudS, x0, iy + oy + 3, x1 - x0, 1); }
+        if (tx1 > tx0) rect(ctx, c.cloud, tx0, iy + oy - 2, tx1 - tx0, 2);
+      }
     }
+    for (const [col, bw, maxH, off] of [[c.cityFar, 7, 13, 0], [c.cityMid, 10, 9, 3], [c.cityNear, 12, 7, 5]]) {
+      for (let x = ix, i = 0; x < ix + iw; i++) {
+        const wB = Math.min(bw + ((i + off) % 4) * 2, ix + iw - x), hB = clamp(5 + ((i * 7 + off * 5) % maxH), 4, ih - 6);
+        rect(ctx, col, x, iy + ih - hB, wB, hB);
+        if (dark && wB >= 6) for (let wy = iy + ih - hB + 2; wy < iy + ih - 2; wy += 4) if ((i + wy) % 3 === 0) rect(ctx, c.cityWin, x + 2, wy, 2, 2);
+        x += wB + (off === 0 ? 1 : 2);
+      }
+    }
+    const mx = ix + ri(iw * 0.5) - 1; rect(ctx, c.mullion, mx, iy, 2, ih);
+    ctx.save(); ctx.strokeStyle = c.glassLine; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(ix + 4, iy + 14); ctx.lineTo(ix + 14, iy + 4); ctx.moveTo(mx + 6, iy + 14); ctx.lineTo(mx + 16, iy + 4); ctx.stroke(); ctx.restore();
+  }
 
+  function paintDynamic(ctx, p, c, f, dark) {
+    paintWindowSky(ctx, p, c, f, dark);
+    if (p.wallClock) {
+      const cx = p.wallClock.x + 10, cy = p.wallClock.y + 10, st = Math.floor(f / 20) % 4;
+      rect(ctx, c.mullionD, cx, cy - 4, 1, 4);
+      if (st === 0) rect(ctx, c.terra[2], cx, cy, 4, 1); else if (st === 1) rect(ctx, c.terra[2], cx, cy, 1, 4); else if (st === 2) rect(ctx, c.terra[2], cx - 4, cy, 4, 1); else rect(ctx, c.terra[2], cx, cy - 3, 1, 3);
+      rect(ctx, c.terra[2], cx, cy, 1, 1);
+    }
+    const tick = Math.floor(f / 8) % 6;
+    for (const rm of p.rooms) {
+      if (!rm.occupied) continue;
+      const lx = rm.x + 2;
+      if (rm.type === 'monitor') {
+        for (let b = 0; b < 5; b++) {
+          const h1 = 2 + ((tick + b) % 6), h2 = 2 + ((tick * 2 + b) % 6);
+          rect(ctx, b === 4 ? c.chart3 : c.chart1, lx + 2 + b * 4, rm.y + 18 - h1, 2, h1);
+          rect(ctx, b === 2 ? c.chart2 : c.chart1, lx + 2 + b * 4, rm.y + 31 - h2, 2, h2);
+        }
+      } else if (rm.type === 'space') {
+        for (let s = 0; s < 6; s++) if ((tick + s) % 5 !== 0) rect(ctx, '#f2f5ff', lx + 3 + s * 3, rm.y + 13 + ((s * 9) % 22), 1, 1);
+      }
+    }
+    if (p.coffeeCorner) {
+      const sx = p.coffeeCorner.x + (p.coffeeCorner.slim ? 9 : 11), sy = p.coffeeCorner.y - 10, st = f % 16, sway = st % 8 < 4 ? 0 : 1;
+      ctx.fillStyle = c.cream[3]; ctx.globalAlpha = 0.65; ctx.fillRect(sx + sway, sy - (st % 6), 1, 2);
+      ctx.globalAlpha = 0.4; ctx.fillRect(sx + 2 - sway, sy - 4 - Math.floor((st % 10) / 2), 1, 2); ctx.globalAlpha = 1;
+    }
+    if (!p.phone && p.sofa) { const px = p.sofa.x + p.sofa.w + 5; if (!p.wait || px + 13 < p.from - 4) drawFiddleCrown(ctx, px, p.sofa.y + 28, [0, 1, 0, -1][Math.floor(f / 14) % 4], c); }
+  }
+
+  // A folding desk with an open laptop, seen from behind: its light and the papers show that somebody works there.
+  function drawFloorDesk(ctx, x, y, c, f) {
+    shadow(ctx, c.shade, x + 3, y + 38, 34, 3);
+    rect(ctx, c.wood[0], x + 5, y + 33, 2, 6); rect(ctx, c.wood[0], x + 33, y + 33, 2, 6);
+    rect(ctx, c.wood[0], x + 2, y + 30, 36, 4); rect(ctx, c.wood[3], x + 3, y + 30, 34, 2);
+    rect(ctx, '#2f3a40', x + 13, y + 23, 14, 8); rect(ctx, '#56666e', x + 14, y + 24, 12, 6);
+    rect(ctx, f % 10 < 5 ? '#ffd873' : '#ffb524', x + 19, y + 26, 2, 2);
+    rect(ctx, c.cream[3], x + 5, y + 29, 5, 1); rect(ctx, c.cream[2], x + 5, y + 28 - (f % 24 < 12 ? 0 : 1), 4, 1);
+    rect(ctx, c.terra[2], x + 31, y + 27, 3, 3);
+  }
+
+  function paint(ctx, W, H, p, f, dark, picked) {
+    if (!sprite) {
+      bgCanvas = document.createElement('canvas');
+      sprite = document.createElement('canvas');
+      sprite.width = sprite.height = 40;
+    }
+    const c = PAL[dark ? 'dark' : 'light'], key = `${p.planKey}|${dark ? 'd' : 'l'}`;
+    if (bgKey !== key || bgCanvas.width !== W || bgCanvas.height !== H) { buildBackground(W, H, p, c, dark); bgKey = key; }
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(bgCanvas, 0, 0);
-
-    const p = getTones(dark, night);
-    const room = layoutRoom(width, height);
-    drawAmbient(ctx, room, p, n, night);
-
-    const characters = planCharacters(looks, room, width, height, n);
-    characters.sort((a, b) => (a.y - b.y) || (a.idx - b.idx));
-
-    const bob = [0, -1, -2, -2, -1, 0, 1, 1];
-
-    for (let i = 0; i < characters.length; i++) {
-      const ch = characters[i];
-      const isDew = Boolean(ch.look && ch.look.character === 'dew');
-      const sleeping = ch.role === 'rest';
-
-      // Floor shadow under each character.
-      if (isDew && !sleeping) {
-        r(ctx, p.floorShadow, Math.round(ch.x) - 4, Math.round(ch.y) - 1, 8, 2);
-      } else if (!sleeping) {
-        r(ctx, p.floorShadow, Math.round(ch.x) - 7, Math.round(ch.y) - 1, 14, 2);
-      }
-
-      paintSprite(ch, n);
-
-      let drawY;
-      if (isDew && sleeping) {
-        drawY = Math.round(ch.y) - 36;
-      } else if (isDew) {
-        drawY = Math.round(ch.y) - 34 - 3 + bob[Math.floor(n / 2) % 8];
-      } else {
-        drawY = Math.round(ch.y) - 34;
-      }
-
-      const drawX = Math.round(ch.x) - 20;
-
-      if (ch.dir === -1) {
-        ctx.save();
-        ctx.translate(drawX + SPRITE, drawY);
-        ctx.scale(-1, 1);
-        ctx.drawImage(spCanvas, 0, 0);
-        ctx.restore();
-      } else {
-        ctx.drawImage(spCanvas, drawX, drawY);
-      }
-
-      if (ch.role === 'chore' && ch.chore) {
-        drawChoreProp(ctx, p, ch, n, width, drawY);
-      }
+    paintDynamic(ctx, p, c, f, dark);
+    const sCtx = sprite.getContext('2d');
+    for (const s of [...p.out].sort((a, b) => a.z - b.z || a.y - b.y)) {
+      const k = s.z === 2 ? 2 : 1; sCtx.clearRect(0, 0, 40, 40);
+      Characters.paint(sCtx, s.c.look, s.c.boss && s.c.state === 'done' ? 'working' : s.c.state, f + s.c.seed, picked === s.c.id && f % 32 < 16);
+      if (!s.sit) shadow(ctx, c.shade, s.x + 10 * k, s.y + 34 * k, 20 * k, 3 * k);
+      ctx.imageSmoothingEnabled = false; ctx.drawImage(sprite, ri(s.x), ri(s.y), 40 * k, 40 * k);
+      if (s.desk) drawFloorDesk(ctx, ri(s.x), ri(s.y), c, f + s.c.seed);
     }
+    drawRoomsGlassTrim(ctx, p, c);
   }
 
-  return { paint, measure };
+  return { plan, paint };
 })();

@@ -63,6 +63,23 @@ test('they move, and unknown looks do not break the page', () => {
   draw(looks.base('dew'), 'nothing', 1);
 });
 
+test('everybody has a place at the office, and nobody is on top of another', () => {
+  const Office = vm.runInContext('Office', page), rooms = looks.ROOMS;
+  const chat = (state, i, boss) => ({ id: `${state}${i}`, seed: i, state, boss, look: boss ? looks.boss('quill') : { character: 'quill', kind: 'project', color: 'blue', hat: 'cap', tool: 'laptop', room: rooms[i % rooms.length] } });
+  const many = (state, n) => Array.from({ length: n }, (_, i) => chat(state, i));
+  for (const [W, H, foot] of [[188, 320, 85], [188, 372, 85], [487, 351, 74], [510, 350, 74], [640, 400, 60]])
+    for (const working of [0, 1, 6, 12]) for (const waiting of [0, 1, 2, 5]) for (const free of [0, 3]) {
+      const chats = [chat('done', 99, true), ...many('working', working), ...many('waiting', waiting), ...many('idle', free)];
+      const { out, rooms: offices } = Office.plan(chats, W, H, foot), where = `${W}x${H} ${working} working, ${waiting} waiting, ${free} free`;
+      const box = (o) => [o.x + 10 * o.z, o.y + 14 * o.z, o.x + 30 * o.z, o.y + 33 * o.z];
+      out.forEach((a, i) => { const p = box(a); assert.ok(p[0] >= 0 && p[2] <= W && p[3] <= H, where); for (const b of out.slice(i + 1)) { const q = box(b); assert.ok(p[2] <= q[0] || q[2] <= p[0] || p[3] <= q[1] || q[3] <= p[1], `${where}: ${a.c.id} and ${b.c.id}`); } });
+      assert.equal(out.filter((o) => o.c.state === 'waiting').length, Math.min(3, waiting), where);
+      assert.equal(out.filter((o) => o.room).length, Math.min(offices.length, working + 1), where);
+      if (working + 1 > offices.length && W > 260) assert.ok(out.some((o) => o.desk), `${where}: the ones without a room work at a desk`);
+      assert.ok(out.every((o) => !o.desk || o.c.state === 'working'), where);
+    }
+});
+
 test('every room is drawn', () => {
   for (const room of [...looks.ROOMS, 'clock', 'plain', 'space']) {
     const c = canvas(); Rooms.paint(c, room, 0, { width: Rooms.W, height: Rooms.H, mode: 'panel', dark: false });

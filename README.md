@@ -2,9 +2,10 @@
 
 See all your AI coding chats at a glance. Every chat is a small animated character that works, waits for you, celebrates or sleeps, on a page that lives only on your computer.
 
-![Session Panel with invented chats: one waits for a permission, others work](docs/panel.png)
+![Session Panel with invented chats: two need the person, the others work in their rooms](docs/panel.png)
 
-- **Know who needs you.** Chats that ask a question or need a permission come first.
+- **Know who needs you.** Chats that ask a question or need a permission step to the front of the office.
+- **Your limits in sight.** The 5-hour and weekly limits of every AI you use, together at the top. They turn red from 80 %.
 - **Three AIs, three characters.** Quill the owl is Claude, Echo is ChatGPT and Dew is Google Antigravity.
 - **A character for each project.** Your main AI gets a different color, hat, tool and room in every project, for good.
 - **A BOSS that you choose.** Tell one chat it is the BOSS and you can write to it from the panel.
@@ -28,9 +29,9 @@ A dash means that the tool does not tell anybody about it, so the panel cannot s
 
 If one AI hands a task to another, the helper appears with its base character, who called it and when it finished.
 
-When nobody works, they rest at the office:
+Everybody is always at the office. Those who work have their own room, and if the rooms are full they work at a desk outside. Those who finish are free, and those who sleep use the sofa:
 
-![The office with all the characters](docs/office.png)
+![The office on a busy day, with invented chats and limits](docs/office.png)
 
 ## Install
 
@@ -132,4 +133,4 @@ Then delete the folder. If you installed the app, remove it from its own menu.
 
 ## License
 
-[MIT](LICENSE). The typefaces Familjen Grotesk and Public Sans use the SIL Open Font License; see [licenses](licenses).
+[MIT](LICENSE). The typefaces Pixelify Sans and Tektur use the SIL Open Font License; see [licenses](licenses).

@@ -39,7 +39,5 @@ function project(character, root) {
   const { color, hat, tool, room } = all[key];
   return { character, kind: 'project', color, hat, tool, room };
 }
-const recent = (character, max) => Object.values(load()).sort((a, b) => b.n - a.n).slice(0, max)
-  .map(({ color, hat, tool, room }) => ({ character, kind: 'project', color, hat, tool, room }));
 
-module.exports = { COLORS, HATS, TOOLS, ROOMS, base, boss, project, recent, forget: () => { known = null; } };
+module.exports = { COLORS, HATS, TOOLS, ROOMS, base, boss, project, forget: () => { known = null; } };
