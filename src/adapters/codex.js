@@ -41,7 +41,7 @@ function read(e) {
 // Deleting a chat removes its file, sessions/2026/01/31/rollout-<time>-<id>.jsonl; archiving moves it to
 // archived_sessions. The panel only reads the names, never the files. If a folder cannot be read, nothing is considered deleted.
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i, FILE = /^rollout-.*-([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.jsonl/i;
-const EVERY = 30e3;
+const EVERY = 30e3, SOON = 5e3;
 let index = null, indexed = 0, indexedHome = '';
 function chatFiles() {
   const found = new Map();
@@ -55,12 +55,13 @@ function chatFiles() {
   try { walk(path.join(home(), 'archived_sessions'), 0); } catch (e) { if (e.code !== 'ENOENT') return null; }
   return found;
 }
-function deleted(id, now = Date.now()) {
-  if (!UUID.test(id)) return false;
+// true or false; null if it cannot know. `recent`: the chat has just done something, so its file may be about to appear.
+function deleted(id, recent = false, now = Date.now()) {
+  if (!UUID.test(id)) return null;
   const key = id.toLowerCase(), known = index && indexedHome === home() && index.get(key);
   if (known && fs.existsSync(known)) return false;
   // Look again if its file has just moved or gone; otherwise, only from time to time.
-  if (known || indexedHome !== home() || now - indexed > EVERY) { index = chatFiles(); indexed = now; indexedHome = home(); }
-  return !!index && index.size > 0 && !index.has(key);
+  if (known || indexedHome !== home() || now - indexed > (recent ? SOON : EVERY)) { index = chatFiles(); indexed = now; indexedHome = home(); }
+  return index && index.size ? !index.has(key) : null;
 }
 module.exports = { id: 'codex', name: 'ChatGPT', product: 'Codex', character: 'echo', sessionEnv: 'CODEX_THREAD_ID', wakes: false, home, read, deleted };

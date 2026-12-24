@@ -38,14 +38,15 @@ function read(e) {
 }
 // Each chat has a file, conversations/<id>.db, in the folder of the app or of the CLI. The panel only checks that it
 // exists; it never opens it. If a folder cannot be read, nothing is considered deleted.
+// true or false; null if it cannot know.
 function deleted(id) {
-  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) return false;
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) return null;
   let any = false;
   for (const d of ['antigravity', 'antigravity-cli']) {
     const dir = path.join(home(), d, 'conversations');
     if (fs.existsSync(path.join(dir, `${id}.db`))) return false;
-    try { any = fs.readdirSync(dir).length > 0 || any; } catch (e) { if (e.code !== 'ENOENT') return false; }
+    try { any = fs.readdirSync(dir).length > 0 || any; } catch (e) { if (e.code !== 'ENOENT') return null; }
   }
-  return any;
+  return any ? true : null;
 }
 module.exports = { id: 'antigravity', name: 'Antigravity', product: 'Antigravity', character: 'dew', sessionEnv: 'ANTIGRAVITY_ROOT_CONVERSATION_ID', wakes: false, home, read, deleted, reply: '{}' };

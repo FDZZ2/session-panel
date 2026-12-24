@@ -121,17 +121,19 @@ function home(t, name) {
 }
 test('Codex: a deleted chat goes away, an archived one stays', (t) => {
   const put = home(t, 'PANEL_CODEX_HOME'), { deleted } = require('../src/adapters/codex.js'), now = Date.now();
-  assert.equal(deleted(ID(1), now), false, 'no folder, nothing deleted');
+  assert.equal(deleted(ID(1), false, now), null, 'no folder, nothing deleted');
   const day = ['sessions', '2026', '01', '31'], name = (n) => `rollout-2026-01-31T10-00-00-${ID(n)}.jsonl`;
   const one = put(...day, name(1)), two = put(...day, name(2)); put(...day, name(3));
-  assert.deepEqual([1, 2, 4].map((n) => deleted(ID(n), now + 60e3)), [false, false, true]);
+  assert.deepEqual([1, 2, 4].map((n) => deleted(ID(n), false, now + 60e3)), [false, false, true]);
   fs.rmSync(one); fs.rmSync(two); put('archived_sessions', name(2));
-  assert.deepEqual([1, 2, 3].map((n) => deleted(ID(n), now + 61e3)), [true, false, false]);
-  assert.equal(deleted('demo-codex-1'), false);
+  assert.deepEqual([1, 2, 3].map((n) => deleted(ID(n), false, now + 61e3)), [true, false, false]);
+  put(...day, name(4));
+  assert.deepEqual([deleted(ID(4), false, now + 67e3), deleted(ID(4), true, now + 67e3)], [true, false], 'a new chat is looked for sooner');
+  assert.equal(deleted('demo-codex-1'), null);
 });
 test('Antigravity: a chat without its file, in the app or the CLI, was deleted', (t) => {
   const put = home(t, 'PANEL_GEMINI_HOME'), { deleted } = require('../src/adapters/antigravity.js');
-  assert.equal(deleted(ID(1)), false, 'no folder, nothing deleted');
+  assert.equal(deleted(ID(1)), null, 'no folder, nothing deleted');
   put('antigravity', 'conversations', `${ID(1)}.db`); put('antigravity-cli', 'conversations', `${ID(2)}.db`);
   assert.deepEqual([1, 2, 3].map((n) => deleted(ID(n))), [false, false, true]);
 });
@@ -158,4 +160,17 @@ test('Codex says the title of its chats; the first message is never used', () =>
   titleOf([{ id: ID(1), ts: now + 1 }], now + 60e3); assert.equal(asks.length, 1, 'at most every 5 minutes');
   titleOf([{ id: ID(1), ts: now + 1 }], now + 6 * 60e3); assert.equal(asks.length, 2);
   asks[1].done(''); titleOf([{ id: ID(3), ts: now }], now + 9 * 60e3); assert.equal(asks.length, 2, 'after a failure it waits');
+});
+test('a chat whose file was seen goes away as soon as it is deleted, not when it is archived', (t) => {
+  const c = computer(t), day = path.join(c.d, 'codex', 'sessions', '2026', '01', '31'), old = path.join(c.d, 'codex', 'archived_sessions');
+  const file = (n) => `rollout-2026-01-31T10-00-00-${ID(n)}.jsonl`, db = path.join(c.d, 'gemini', 'antigravity', 'conversations');
+  for (const d of [day, old, db]) fs.mkdirSync(d, { recursive: true });
+  for (const n of [1, 2, 3]) fs.writeFileSync(path.join(day, file(n)), '');
+  for (const n of [5, 6]) fs.writeFileSync(path.join(db, `${ID(n)}.db`), '');
+  for (const n of [1, 2, 4]) c.chat('codex', ID(n), `p${n}`); // the fourth has no file yet
+  c.chat('antigravity', ID(5), 'p5');
+  const r = c.node(['-e', `const fs = require('fs'), { overview } = require(${JSON.stringify(path.join(ROOT, 'src', 'server.js'))}), see = () => overview().sessions.map((s) => s.project).sort().join();
+    const out = [see()], [day, old, db, one, two, five] = ${JSON.stringify([day, old, db, file(1), file(2), `${ID(5)}.db`])}, j = require('path').join;
+    fs.rmSync(j(day, one)); fs.renameSync(j(day, two), j(old, two)); fs.rmSync(j(db, five)); out.push(see(), see()); console.log(out.join(' '))`]);
+  assert.equal(r.out.trim(), 'p1,p2,p4,p5 p2,p4 p2,p4');
 });
