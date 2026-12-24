@@ -1,0 +1,63 @@
+# How it works
+
+```
+your chat  →  hook (hooks/event.js)  →  data/sessions  →  server (127.0.0.1)  →  page
+```
+
+1. Each AI runs `hooks/event.js` when something happens: a message, a step, a permission, the end. The adapter in `src/adapters` turns that into the least the panel needs, and the hook saves one small file per type of event. It uses no network.
+2. `src/state.js` turns those files into a state: working, waiting, done or idle.
+3. The server gives that to the page, which draws the characters.
+
+If the panel is off, the hooks still save the state. If a hook fails, the chat goes on.
+
+## Where things are
+
+| Path | What it is |
+|---|---|
+| `bin/panel.js` | All the commands |
+| `hooks/event.js` | What each AI runs |
+| `src/adapters/` | One file per AI |
+| `src/state.js`, `src/sessions.js` | From events to cards |
+| `src/looks.js` | Which character each chat gets |
+| `src/boss.js`, `src/boss-command.js` | Mailbox of the BOSS |
+| `src/usage.js` | Usage limits |
+| `src/server.js`, `src/access.js` | Server and who may use it |
+| `src/setup/` | Installer, start with the computer |
+| `public/` | The page, the drawings and the app files |
+| `data/` | Your data. Never shared, ignored by Git |
+
+## What the installer adds
+
+| AI | File | Documentation |
+|---|---|---|
+| Claude Code | `~/.claude/settings.json` | https://code.claude.com/docs/en/hooks |
+| Codex | `~/.codex/hooks.json` | https://learn.chatgpt.com/docs/hooks |
+| Antigravity | `~/.gemini/config/hooks.json` | https://antigravity.google/docs/hooks |
+| Gemini CLI | `~/.gemini/settings.json` | https://geminicli.com/docs/hooks/reference/ |
+
+It respects `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. Before changing a file it saves a copy next to it, named `….backup-<date>.json`. Uninstalling removes only the lines of the panel.
+
+For Claude Code, the panel also looks at the list of open chats in `~/.claude/sessions` to know their names and whether they are still open. That format is internal and could change; without it the panel goes on with the hooks.
+
+## Characters
+
+The main AI is the BOSS's. Without a BOSS it is the only one you connected. Each project of the main AI gets a color, a hat, a tool and a room, choosing what is used least, and keeps them in `data/projects.json`. Only a fingerprint of the folder is stored there. Chats outside a project, and the other AIs, use the base character of their AI.
+
+## Usage limits
+
+At most every 10 minutes, and only while you look at the panel, it asks the AIs you connected: `claude -p "/usage"`, `agy usage`, and the `account/rateLimits/read` request of `codex app-server`. If an answer ever costs tokens, the panel stops asking until it is restarted. To turn this off, put `"usage": false` in `data/config.json`.
+
+## Another AI
+
+Any tool that can run a command when something happens can send a JSON object on standard input to `node hooks/event.js other`:
+
+```json
+{ "session_id": "my-chat-1", "cwd": "/path/of/the/project", "event": "step", "tool": "edit" }
+```
+
+- `event`: `start`, `turn`, `step`, `batch`, `permission`, `end`, `error`, `interrupted` or `exit`.
+- `tool`, for a step: `edit`, `read`, `search`, `shell`, `web`, `delegate`, `guide`, `browser`, `computer`, `image` or `tool`.
+- `message`, for the end: only checked for a final question mark, never saved.
+- `title` and `model` are optional.
+
+Its chats use a neutral robot. To support an AI properly, add a file to `src/adapters` and its hooks to `src/setup/hooks.js`.

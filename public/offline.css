@@ -1,0 +1,10 @@
+:root { color-scheme: light dark; --paper: #f6f7f7; --ink: #1c282c; --soft: #56646a; --line: #1c282c; --code: #e8ebea; }
+@media (prefers-color-scheme: dark) { :root { --paper: #131516; --ink: #eef1f0; --soft: #a7b3b6; --line: #a7b3b6; --code: #22282a; } }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--paper); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+main { max-width: 26rem; padding: 24px; }
+img { image-rendering: pixelated; border-radius: 16px; }
+h1 { margin: 16px 0 8px; font: 700 32px/1.15 Georgia, "Noto Serif", serif; }
+p { margin: 0 0 12px; color: var(--soft); }
+pre { margin: 0 0 24px; padding: 12px 16px; border-radius: 8px; background: var(--code); overflow-x: auto; }
+a { display: inline-block; padding: 10px 16px; border: 2px solid var(--line); border-radius: 8px; color: inherit; font-weight: 600; text-decoration: none; }
+a:focus-visible { outline: 3px solid #ffb524; outline-offset: 2px; }
