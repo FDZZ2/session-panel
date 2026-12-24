@@ -9,6 +9,8 @@ const HOME = path.resolve(os.homedir());
 const LOOSE = new Set([HOME, path.resolve(os.tmpdir()), ...['Desktop', 'Documents', 'Downloads'].map((d) => path.join(HOME, d))].map(norm));
 // The Codex app gives each chat without a project its own folder: Documents/Codex/2026-01-31/some-words
 const CODEX_CHAT = /[\\/]Codex[\\/]\d{4}-\d\d-\d\d[\\/]([^\\/]+)/i;
+// The same for Antigravity: ~/.gemini/antigravity/brain/<id>/scratch (antigravity-cli for the CLI)
+const ANTIGRAVITY_CHAT = /[\\/]\.gemini[\\/]antigravity(-cli)?[\\/]brain[\\/][^\\/]+/i;
 function norm(p) { return process.platform === 'linux' ? p : p.toLowerCase(); }
 
 // .git is a folder in a repository and a small text file in a worktree, which points to the main one.
@@ -34,6 +36,7 @@ function projectOf(folder) {
   const raw = String(folder || '');
   if (!raw || !path.isAbsolute(raw)) return { root: null, name: 'No project' };
   if (cache.has(raw)) return cache.get(raw);
+  if (ANTIGRAVITY_CHAT.test(raw)) return { root: null, name: 'No project' };
   const full = path.resolve(raw.replace(/[\\/]\.claude[\\/]worktrees[\\/].*$/, ''));
   const repo = gitRoot(full), own = repo ? null : CODEX_CHAT.exec(full);
   if (own) { // a chat without a project: its folder is a short version of the first message

@@ -2,6 +2,7 @@
 // ChatGPT through Codex. Hooks: https://learn.chatgpt.com/docs/hooks
 // CODEX_THREAD_ID is set by Codex in the commands it runs, but its docs do not list it. If it is missing,
 // the `boss` command identifies the chat through the hook instead (see hooks/event.js).
+const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { ASK, PERMISSION, stepName, endsWithQuestion, planFrom } = require('./common.js');
@@ -37,4 +38,29 @@ function read(e) {
     command: e.hook_event_name === 'PreToolUse' && SHELL.test(e.tool_name) ? (e.tool_input || {}).command || (e.tool_input || {}).cmd : undefined,
   };
 }
-module.exports = { id: 'codex', name: 'ChatGPT', product: 'Codex', character: 'echo', sessionEnv: 'CODEX_THREAD_ID', wakes: false, home, read };
+// Deleting a chat removes its file, sessions/2026/01/31/rollout-<time>-<id>.jsonl; archiving moves it to
+// archived_sessions. The panel only reads the names, never the files. If a folder cannot be read, nothing is considered deleted.
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i, FILE = /^rollout-.*-([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.jsonl/i;
+const EVERY = 30e3;
+let index = null, indexed = 0, indexedHome = '';
+function chatFiles() {
+  const found = new Map();
+  const walk = (dir, depth) => {
+    for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
+      const m = !d.isDirectory() && FILE.exec(d.name);
+      if (m) found.set(m[1].toLowerCase(), path.join(dir, d.name)); else if (d.isDirectory() && depth < 3) walk(path.join(dir, d.name), depth + 1);
+    }
+  };
+  try { walk(path.join(home(), 'sessions'), 0); } catch { return null; }
+  try { walk(path.join(home(), 'archived_sessions'), 0); } catch (e) { if (e.code !== 'ENOENT') return null; }
+  return found;
+}
+function deleted(id, now = Date.now()) {
+  if (!UUID.test(id)) return false;
+  const key = id.toLowerCase(), known = index && indexedHome === home() && index.get(key);
+  if (known && fs.existsSync(known)) return false;
+  // Look again if its file has just moved or gone; otherwise, only from time to time.
+  if (known || indexedHome !== home() || now - indexed > EVERY) { index = chatFiles(); indexed = now; indexedHome = home(); }
+  return !!index && index.size > 0 && !index.has(key);
+}
+module.exports = { id: 'codex', name: 'ChatGPT', product: 'Codex', character: 'echo', sessionEnv: 'CODEX_THREAD_ID', wakes: false, home, read, deleted };

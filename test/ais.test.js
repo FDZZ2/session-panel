@@ -106,3 +106,41 @@ test('a Codex chat without a project is not named after a stray letter', () => {
   assert.equal(at('plan-my-garden', 'work').title, 'Plan my garden');
   assert.equal(projectOf(path.join(os.tmpdir(), 'Codex', 'garden')).name, 'garden');
 });
+test('an Antigravity chat without a project is not named after its scratch folder', () => {
+  const { projectOf } = require('../src/projects.js');
+  for (const d of ['antigravity', 'antigravity-cli']) assert.deepEqual(projectOf(path.join(os.tmpdir(), '.gemini', d, 'brain', 'x1', 'scratch')), { root: null, name: 'No project' });
+  assert.equal(projectOf(path.join(os.tmpdir(), 'garden', 'scratch')).name, 'scratch');
+});
+
+const ID = (n) => `0199aaaa-bbbb-7ccc-8ddd-00000000000${n}`;
+function home(t, name) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'panel-test-')), old = process.env[name];
+  process.env[name] = dir;
+  t.after(() => { if (old === undefined) delete process.env[name]; else process.env[name] = old; fs.rmSync(dir, { recursive: true, force: true }); });
+  return (...p) => { const f = path.join(dir, ...p); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, ''); return f; };
+}
+test('Codex: a deleted chat goes away, an archived one stays', (t) => {
+  const put = home(t, 'PANEL_CODEX_HOME'), { deleted } = require('../src/adapters/codex.js'), now = Date.now();
+  assert.equal(deleted(ID(1), now), false, 'no folder, nothing deleted');
+  const day = ['sessions', '2026', '01', '31'], name = (n) => `rollout-2026-01-31T10-00-00-${ID(n)}.jsonl`;
+  const one = put(...day, name(1)), two = put(...day, name(2)); put(...day, name(3));
+  assert.deepEqual([1, 2, 4].map((n) => deleted(ID(n), now + 60e3)), [false, false, true]);
+  fs.rmSync(one); fs.rmSync(two); put('archived_sessions', name(2));
+  assert.deepEqual([1, 2, 3].map((n) => deleted(ID(n), now + 61e3)), [true, false, false]);
+  assert.equal(deleted('demo-codex-1'), false);
+});
+test('Antigravity: a chat without its file, in the app or the CLI, was deleted', (t) => {
+  const put = home(t, 'PANEL_GEMINI_HOME'), { deleted } = require('../src/adapters/antigravity.js');
+  assert.equal(deleted(ID(1)), false, 'no folder, nothing deleted');
+  put('antigravity', 'conversations', `${ID(1)}.db`); put('antigravity-cli', 'conversations', `${ID(2)}.db`);
+  assert.deepEqual([1, 2, 3].map((n) => deleted(ID(n))), [false, false, true]);
+});
+test('a chat that has just begun is shown before its file exists', (t) => {
+  const c = computer(t), put = (f) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, ''); };
+  put(path.join(c.d, 'codex', 'sessions', '2026', '01', '31', `rollout-2026-01-31T10-00-00-${ID(1)}.jsonl`));
+  c.chat('codex', ID(2), 'garden');
+  assert.equal(c.see().sessions.length, 1);
+  const dir = path.join(c.d, 'data', 'sessions', 'codex', ID(2));
+  for (const f of fs.readdirSync(dir)) { const p = path.join(dir, f), o = JSON.parse(fs.readFileSync(p, 'utf8')); fs.writeFileSync(p, JSON.stringify({ ...o, ts: o.ts - 5 * 60e3 })); }
+  assert.equal(c.see().sessions.length, 0);
+});

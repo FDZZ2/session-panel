@@ -49,7 +49,7 @@ function sessions(now = Date.now()) {
       const isBoss = !!chief && chief.source === a.id && chief.id === id;
       const open = record ? true : a.records && rec.size ? false : closed(ev) ? false : null;
       const s = compute(ev, record, open, now);
-      if (!s || (!record && a.deleted && a.deleted(id))) continue;
+      if (!s || (!record && a.deleted && (a.records || !fresh(ev, now)) && a.deleted(id))) continue;
       const project = projectOf(folder), name = sanitize(project.name, 40);
       const title = (record && record.name) || (Object.values(ev).sort((x, y) => y.ts - x.ts).find((e) => e.name) || {}).name;
       const caller = (!isBoss && ev.origin && ev.origin.caller) || null;
@@ -80,6 +80,8 @@ function handed(s) {
   if (s.question) { s.state = 'done'; delete s.question; delete s.demoted; }
   if (s.state === 'done') s.step = 'Finished its task';
 }
+// A chat that has just begun may not have its file yet.
+function fresh(ev, now) { return Object.values(ev).some((e) => now - e.ts < 2 * 60e3); }
 function closed(ev) { return !!ev.exit && Object.entries(ev).every(([k, e]) => k === 'exit' || k === 'seen' || e.ts <= ev.exit.ts); }
 
 // What the BOSS is waiting for. It is answered in its own chat, never from the panel.

@@ -3,6 +3,7 @@
 // It has no event for permission prompts, for a new message or for closing the chat, and it does not send
 // the last answer. ANTIGRAVITY_ROOT_CONVERSATION_ID is set in the commands it runs, but its docs do not list it.
 // The panel therefore cannot know if a chat waits for a permission or ended with a question.
+const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { ASK, stepName } = require('./common.js');
@@ -35,4 +36,16 @@ function read(e) {
     command: e.hookEventName === 'PreToolUse' && tool === 'run_command' ? (call.args || {}).CommandLine : undefined,
   };
 }
-module.exports = { id: 'antigravity', name: 'Antigravity', product: 'Antigravity', character: 'dew', sessionEnv: 'ANTIGRAVITY_ROOT_CONVERSATION_ID', wakes: false, home, read, reply: '{}' };
+// Each chat has a file, conversations/<id>.db, in the folder of the app or of the CLI. The panel only checks that it
+// exists; it never opens it. If a folder cannot be read, nothing is considered deleted.
+function deleted(id) {
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) return false;
+  let any = false;
+  for (const d of ['antigravity', 'antigravity-cli']) {
+    const dir = path.join(home(), d, 'conversations');
+    if (fs.existsSync(path.join(dir, `${id}.db`))) return false;
+    try { any = fs.readdirSync(dir).length > 0 || any; } catch (e) { if (e.code !== 'ENOENT') return false; }
+  }
+  return any;
+}
+module.exports = { id: 'antigravity', name: 'Antigravity', product: 'Antigravity', character: 'dew', sessionEnv: 'ANTIGRAVITY_ROOT_CONVERSATION_ID', wakes: false, home, read, deleted, reply: '{}' };
