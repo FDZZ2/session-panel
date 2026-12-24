@@ -56,7 +56,7 @@ function sessions(now = Date.now()) {
       if (caller) handed(s);
       const look = isBoss ? looks.boss(a.character) : a.character === main && project.root && !caller ? looks.project(a.character, project.root) : looks.base(a.character);
       cards.push({
-        id: cardId(a.id, id), name: title || (project.root ? name : `${a.product} chat`), project: name, ai: a.name, look, model: modelOf(ev), ...s,
+        id: cardId(a.id, id), name: title || (project.root ? name : project.title ? sanitize(project.title, 60) : `${a.product} chat`), project: name, ai: a.name, look, model: modelOf(ev), ...s,
         ...(isBoss ? { boss: true } : {}), ...(record && record.open ? { open: record.open } : {}), _key: { source: a.id, id, caller },
       });
       if (!order.has(name)) order.set(name, isBoss ? 0 : 1);

@@ -97,3 +97,12 @@ test('a chat with its own variable, or with several, is not called by anybody', 
   c.chat('claude', 'chat-two', 'garden', { CODEX_THREAD_ID: 'chat-aaa', ANTIGRAVITY_ROOT_CONVERSATION_ID: 'chat-bbb' });
   assert.ok(c.see().sessions.every((s) => !s.caller));
 });
+
+test('a Codex chat without a project is not named after a stray letter', () => {
+  const { projectOf } = require('../src/projects.js');
+  const at = (...p) => projectOf(path.join(os.tmpdir(), 'Codex', '2026-01-31', ...p));
+  assert.deepEqual(at('h'), { root: null, name: 'No project', title: null });
+  assert.equal(at('new-chat-2').title, null);
+  assert.equal(at('plan-my-garden', 'work').title, 'Plan my garden');
+  assert.equal(projectOf(path.join(os.tmpdir(), 'Codex', 'garden')).name, 'garden');
+});
