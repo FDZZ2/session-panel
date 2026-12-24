@@ -21,6 +21,7 @@ If the panel is off, the hooks still save the state. If a hook fails, the chat g
 | `src/looks.js` | Which character each chat gets |
 | `src/boss.js`, `src/boss-command.js` | Mailbox of the BOSS |
 | `src/usage.js` | Usage limits |
+| `src/titles.js` | Titles of the Codex chats |
 | `src/server.js`, `src/access.js` | Server and who may use it |
 | `src/setup/` | Installer, start with the computer |
 | `public/` | The page, the drawings and the app files |
@@ -55,6 +56,10 @@ The commands that an AI runs inherit a variable with the id of its chat. If the 
 | Gemini CLI | `GEMINI_SESSION_ID` | No |
 
 If a variable is missing, the helper still appears, without the name of its caller.
+
+## Titles of the chats
+
+Claude Code sends the title. Codex does not, so the panel asks for the title of the chats it shows with the `thread/read` request of `codex app-server`, at most every 5 minutes (1 minute for a new chat) and only while you look at the panel. It does not use the model. The answer also includes the start of the first message, which is dropped at once. A chat without a title shows its project or "Codex chat". Antigravity has no way to ask for the titles alone.
 
 ## Usage limits
 

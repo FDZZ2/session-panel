@@ -144,3 +144,18 @@ test('a chat that has just begun is shown before its file exists', (t) => {
   for (const f of fs.readdirSync(dir)) { const p = path.join(dir, f), o = JSON.parse(fs.readFileSync(p, 'utf8')); fs.writeFileSync(p, JSON.stringify({ ...o, ts: o.ts - 5 * 60e3 })); }
   assert.equal(c.see().sessions.length, 0);
 });
+test('Codex says the title of its chats; the first message is never used', () => {
+  const T = require('../src/titles.js'), asks = [];
+  const titleOf = T.create(() => ({ file: 'x', args: [] }), (_c, source, done) => asks.push({ source, done }));
+  const chats = [{ id: ID(1), ts: 1000 }, { id: ID(2), ts: 900 }, { id: 'demo-codex-1', ts: 1000 }], now = Date.now();
+  assert.equal(titleOf(chats, now)(ID(1)), '');
+  assert.ok(asks[0].source.input.includes(ID(1)) && !asks[0].source.input.includes('demo-codex-1'));
+  const one = JSON.stringify({ id: 1, result: { thread: { name: 'Plan the garden', preview: 'SECRET-TEXT' } } }) + '\n', two = JSON.stringify({ id: 2, result: { thread: { name: null, preview: 'SECRET-TEXT' } } }) + '\n';
+  assert.deepEqual([asks[0].source.until.test(two), asks[0].source.until.test(two + one)], [false, true], 'they can come in any order');
+  asks[0].done(two + one);
+  assert.deepEqual([ID(1), ID(2)].map(titleOf(chats, now + 1000)), ['Plan the garden', '']);
+  titleOf(chats, now + 10 * 60e3); assert.equal(asks.length, 1, 'nothing new, nothing asked');
+  titleOf([{ id: ID(1), ts: now + 1 }], now + 60e3); assert.equal(asks.length, 1, 'at most every 5 minutes');
+  titleOf([{ id: ID(1), ts: now + 1 }], now + 6 * 60e3); assert.equal(asks.length, 2);
+  asks[1].done(''); titleOf([{ id: ID(3), ts: now }], now + 9 * 60e3); assert.equal(asks.length, 2, 'after a failure it waits');
+});

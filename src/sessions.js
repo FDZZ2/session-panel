@@ -14,6 +14,7 @@ const { load } = require('./config.js');
 const looks = require('./looks.js');
 const boss = require('./boss.js');
 const { FOLDER } = require('./usage.js');
+const { titles } = require('./titles.js');
 
 const SID = /^[\w-]{6,64}$/;
 const cardId = (source, id) => crypto.createHash('sha256').update(`${source}:${id}`).digest('hex').slice(0, 16);
@@ -42,6 +43,7 @@ function sessions(now = Date.now()) {
     const rec = a.records ? a.records() : new Map();
     records.set(a.id, rec);
     const ids = new Set([...list(path.join(SESSIONS, a.id)).filter((d) => SID.test(d)), ...[...rec.keys()].filter((d) => SID.test(d))]);
+    const asked = [];
     for (const id of ids) {
       const record = rec.get(id) || null, ev = eventsOf(a.id, id);
       const folder = String((ev.origin && ev.origin.folder) || (record && record.folder) || '');
@@ -56,12 +58,15 @@ function sessions(now = Date.now()) {
       if (caller) handed(s);
       const look = isBoss ? looks.boss(a.character) : a.character === main && project.root && !caller ? looks.project(a.character, project.root) : looks.base(a.character);
       cards.push({
-        id: cardId(a.id, id), name: title || (project.root ? name : project.title ? sanitize(project.title, 60) : `${a.product} chat`), project: name, ai: a.name, look, model: modelOf(ev), ...s,
+        id: cardId(a.id, id), name: title || '', project: name, ai: a.name, look, model: modelOf(ev), ...s,
         ...(isBoss ? { boss: true } : {}), ...(record && record.open ? { open: record.open } : {}), _key: { source: a.id, id, caller },
       });
+      if (!title) asked.push({ card: cards[cards.length - 1], id, ts: Math.max(...Object.values(ev).map((e) => e.ts)), other: project.root ? name : project.title ? sanitize(project.title, 60) : `${a.product} chat` });
       if (!order.has(name)) order.set(name, isBoss ? 0 : 1);
       if (isBoss) order.set(name, 0);
     }
+    const titleOf = titles(a.id, asked, now);
+    for (const x of asked) x.card.name = titleOf(x.id) || x.other;
   }
   // Who handed over each task. If that chat is no longer shown, at least its AI.
   for (const c of cards) {

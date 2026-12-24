@@ -65,8 +65,9 @@ function parseCodex(text) {
   return { state: 'none', cost: false };
 }
 const say = (o) => JSON.stringify(o) + '\n';
-const CODEX_HELLO = say({ method: 'initialize', id: 0, params: { clientInfo: { name: 'session_panel', title: 'Session Panel', version: require('../package.json').version } } })
-  + say({ method: 'initialized', params: {} }) + say({ method: 'account/rateLimits/read', id: 1 });
+const CODEX_START = say({ method: 'initialize', id: 0, params: { clientInfo: { name: 'session_panel', title: 'Session Panel', version: require('../package.json').version } } })
+  + say({ method: 'initialized', params: {} });
+const CODEX_HELLO = CODEX_START + say({ method: 'account/rateLimits/read', id: 1 });
 
 const SOURCES = [
   { id: 'claude', provider: 'Claude', program: 'claude', basic: BASIC, read: parseClaude,
@@ -146,4 +147,4 @@ function usage(now = Date.now()) {
   if (process.env.PANEL_USAGE === '0' || on === false || !Array.isArray(connected)) return [];
   return readers.filter((r) => connected.includes(r.id)).flatMap((r) => r.read(now));
 }
-module.exports = { usage, parseClaude, parseAntigravity, parseCodex, create, visible, FOLDER, SOURCES };
+module.exports = { usage, parseClaude, parseAntigravity, parseCodex, create, visible, run, CODEX_START, FOLDER, SOURCES };
