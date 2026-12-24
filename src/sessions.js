@@ -75,8 +75,8 @@ function sessions(now = Date.now()) {
     const from = cards.find((x) => x._key.source === k.source && x._key.id === k.id);
     c.caller = { ai: by.name, ...(from ? { id: from.id, name: from.boss ? 'BOSS' : from.name } : {}) };
   }
-  // A fixed place, never by activity: the BOSS's project first, then by project name and by chat.
-  cards.sort((a, b) => order.get(a.project) - order.get(b.project) || a.project.localeCompare(b.project) || (a.id < b.id ? -1 : 1));
+  // A fixed place, never by activity: the BOSS's project first, then by project name and by chat; loose chats go last.
+  cards.sort((a, b) => order.get(a.project) - order.get(b.project) || !a.project - !b.project || a.project.localeCompare(b.project) || (a.id < b.id ? -1 : 1));
   const bossCard = cards.find((c) => c.boss) || null;
   return { cards, bossCard, bossRecord: chief ? records.get(chief.source).get(chief.id) || null : null };
 }

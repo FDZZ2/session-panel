@@ -11,6 +11,8 @@ const LOOSE = new Set([HOME, path.resolve(os.tmpdir()), ...['Desktop', 'Document
 const CODEX_CHAT = /[\\/]Codex[\\/]\d{4}-\d\d-\d\d[\\/]([^\\/]+)/i;
 // The same for Antigravity: ~/.gemini/antigravity/brain/<id>/scratch (antigravity-cli for the CLI)
 const ANTIGRAVITY_CHAT = /[\\/]\.gemini[\\/]antigravity(-cli)?[\\/]brain[\\/][^\\/]+/i;
+// And for the Claude app: .../scratch-workspaces/<id>/<id>/scratch-2026-01-31-abc123
+const CLAUDE_CHAT = /[\\/]scratch-workspaces[\\/](?:[^\\/]+[\\/])*scratch-[^\\/]+/i;
 function norm(p) { return process.platform === 'linux' ? p : p.toLowerCase(); }
 
 // .git is a folder in a repository and a small text file in a worktree, which points to the main one.
@@ -31,24 +33,25 @@ function gitRoot(folder) {
   return null;
 }
 
-// Returns { root, name, title? }; root is null for a loose chat (home, desktop, downloads, a whole drive).
+// Returns { root, name, title? }; root is null and the name empty for a loose chat (home, desktop, downloads,
+// a whole drive, or the internal folder that an AI gives to a chat without a project).
 function projectOf(folder) {
   const raw = String(folder || '');
-  if (!raw || !path.isAbsolute(raw)) return { root: null, name: 'No project' };
+  if (!raw || !path.isAbsolute(raw)) return { root: null, name: '' };
   if (cache.has(raw)) return cache.get(raw);
-  if (ANTIGRAVITY_CHAT.test(raw)) return { root: null, name: 'No project' };
+  if (ANTIGRAVITY_CHAT.test(raw) || CLAUDE_CHAT.test(raw)) return { root: null, name: '' };
   const full = path.resolve(raw.replace(/[\\/]\.claude[\\/]worktrees[\\/].*$/, ''));
   const repo = gitRoot(full), own = repo ? null : CODEX_CHAT.exec(full);
   if (own) { // a chat without a project: its folder is a short version of the first message
     const words = own[1].replace(/[-_]+/g, ' ').trim();
     const title = /^new chat( \d+)?$/i.test(words) || [...words].length < 4 ? null : words[0].toUpperCase() + words.slice(1);
-    const r = { root: null, name: 'No project', title };
+    const r = { root: null, name: '', title };
     cache.set(raw, r);
     return r;
   }
   const root = repo || full;
   const loose = LOOSE.has(norm(root)) || path.dirname(root) === root;
-  const r = loose ? { root: null, name: 'No project' } : { root: norm(root), name: path.basename(root) };
+  const r = loose ? { root: null, name: '' } : { root: norm(root), name: path.basename(root) };
   if (cache.size > 500) cache.clear();
   cache.set(raw, r);
   return r;

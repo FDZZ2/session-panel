@@ -101,14 +101,14 @@ test('a chat with its own variable, or with several, is not called by anybody', 
 test('a Codex chat without a project is not named after a stray letter', () => {
   const { projectOf } = require('../src/projects.js');
   const at = (...p) => projectOf(path.join(os.tmpdir(), 'Codex', '2026-01-31', ...p));
-  assert.deepEqual(at('h'), { root: null, name: 'No project', title: null });
+  assert.deepEqual(at('h'), { root: null, name: '', title: null });
   assert.equal(at('new-chat-2').title, null);
   assert.equal(at('plan-my-garden', 'work').title, 'Plan my garden');
   assert.equal(projectOf(path.join(os.tmpdir(), 'Codex', 'garden')).name, 'garden');
 });
 test('an Antigravity chat without a project is not named after its scratch folder', () => {
   const { projectOf } = require('../src/projects.js');
-  for (const d of ['antigravity', 'antigravity-cli']) assert.deepEqual(projectOf(path.join(os.tmpdir(), '.gemini', d, 'brain', 'x1', 'scratch')), { root: null, name: 'No project' });
+  for (const d of ['antigravity', 'antigravity-cli']) assert.deepEqual(projectOf(path.join(os.tmpdir(), '.gemini', d, 'brain', 'x1', 'scratch')), { root: null, name: '' });
   assert.equal(projectOf(path.join(os.tmpdir(), 'garden', 'scratch')).name, 'scratch');
 });
 
@@ -194,4 +194,23 @@ for (const [ai, a] of Object.entries(AIS)) test(`the ${a.product} BOSS designs i
   assert.match(cli(['save'], { ...mine, project: 'recipes', hat: 'crown' }).out, /Nothing was saved: recipes: hat/);
   assert.match(cli(['save'], { ...mine, project: 'other' }).out, /not in the list/);
   assert.equal(cli(['reset', 'garden']).code, 0); assert.ok(typeof look('garden').hat === 'string');
+});
+test('a chat without a project never shows the internal folder of its AI, in any of the three', (t) => {
+  const folders = {
+    claude: ['Claude-Data', 'id1', 'scratch-workspaces', 'id2', 'id3', 'scratch-2026-01-31-abc123'],
+    codex: ['Documents', 'Codex', '2026-01-31', 'h'],
+    antigravity: ['.gemini', 'antigravity', 'brain', 'id1', 'scratch'],
+  };
+  for (const [ai, folder] of Object.entries(folders)) {
+    const c = computer(t, ai); c.panel('install', '--yes');
+    c.chat(ai, 'chat-loose', path.join(...folder)); c.chat(ai, 'chat-garden', 'garden');
+    const o = c.see(), loose = o.sessions.find((s) => !s.project);
+    assert.deepEqual([o.sessions.length, loose.name, loose.look.kind], [2, `${AIS[ai].product} chat`, 'base'], ai);
+    assert.ok(!/No project|scratch|brain|id[123]|2026-01/.test(JSON.stringify(o)), ai);
+    const list = c.panel('design').out;
+    assert.ok(list.includes('garden') && !list.includes(folder.at(-2)), 'it is not offered for a design');
+  }
+  const { projectOf } = require('../src/projects.js');
+  assert.equal(projectOf(path.join(os.tmpdir(), 'scratch-workspaces')).name, 'scratch-workspaces');
+  assert.equal(projectOf(path.join(os.tmpdir(), 'scratch-pad')).name, 'scratch-pad');
 });
