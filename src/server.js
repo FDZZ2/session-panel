@@ -1,0 +1,102 @@
+'use strict';
+// The panel's web server. No dependencies; it listens on 127.0.0.1 only.
+// Two things can be written from the page: /api/seen (a question was seen) and /api/boss (a message for the BOSS,
+// and nobody else). The server never runs anything it receives and can never approve a permission.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { PUBLIC, ROOT } = require('./paths.js');
+const { allowed, fromPanel } = require('./access.js');
+const { usage } = require('./usage.js');
+const { sessions, office, bossInfo, markSeen, connected, deleteOld } = require('./sessions.js');
+const boss = require('./boss.js');
+
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' };
+const BINARY = new Set(['image/png', 'font/woff2']);
+const HEADERS = {
+  'Content-Security-Policy': "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+  'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cross-Origin-Resource-Policy': 'same-origin', 'Cache-Control': 'no-store',
+};
+const COMMAND = `node "${path.join(ROOT, 'bin', 'panel.js')}" boss claim`;
+const INVITE = `You are the BOSS of my Session Panel. Run this command and follow what it prints: ${COMMAND}`;
+
+function overview() {
+  const s = sessions(), info = bossInfo(s);
+  return {
+    app: 'session-panel', now: Date.now(), hooks: connected().length > 0, usage: usage(),
+    sessions: s.cards.map(({ _key, ...c }) => c), office: office(s.cards),
+    boss: info ? { set: true, ...info, lastReply: boss.lastReply() } : { set: false, invite: INVITE },
+  };
+}
+function bossChat() {
+  const info = bossInfo(sessions());
+  if (!info) return { now: Date.now(), live: false, listening: false, wakes: false, messages: [], waits: null, open: null };
+  const { look, ai, ...rest } = info;
+  return { now: Date.now(), listening: boss.listening(), messages: boss.conversation(), ...rest };
+}
+
+function readBody(req, max, done) {
+  let body = '';
+  req.setEncoding('utf8');
+  req.on('error', () => {});
+  req.on('data', (c) => {
+    if (body === null) return;
+    body += c;
+    if (body.length > max) { body = null; done(null); }
+  });
+  req.on('end', () => { if (body !== null) done(body); });
+}
+
+const server = http.createServer((req, res) => {
+  const reply = (code, type, body) => {
+    res.writeHead(code, { ...HEADERS, 'Content-Type': BINARY.has(type) ? type : `${type}; charset=utf-8`, ...(type === 'font/woff2' ? { 'Cache-Control': 'max-age=604800' } : {}) });
+    res.end(req.method === 'HEAD' ? undefined : body);
+  };
+  const json = (code, o) => reply(code, 'application/json', JSON.stringify(o));
+  try {
+    // Refusing unknown Host names stops another web page from reading the panel (DNS rebinding).
+    if (!allowed(req)) return reply(403, 'text/plain', 'Not allowed');
+    const route = req.url.split('?')[0];
+
+    if (req.method === 'POST' && (req.url === '/api/seen' || req.url === '/api/boss')) {
+      if (!fromPanel(req)) return reply(403, 'text/plain', 'Not allowed');
+      const toBoss = req.url === '/api/boss';
+      return readBody(req, toBoss ? 30000 : 200, (body) => {
+        if (body === null) { reply(413, 'text/plain', 'Too large'); return req.destroy(); }
+        let code = 400;
+        try { const d = JSON.parse(body) || {}; code = toBoss ? boss.fromPage(d.text) : markSeen(d.id, d.ts); } catch (e) { if (!(e instanceof SyntaxError)) code = 500; }
+        json(code, { ok: code === 200 });
+      });
+    }
+    if (req.method !== 'GET' && req.method !== 'HEAD') return reply(405, 'text/plain', 'Read only');
+    if (route === '/api/sessions') return json(200, overview());
+    if (route === '/api/boss') return json(200, bossChat());
+    if (route === '/api/ping') return json(200, { app: 'session-panel', pid: process.pid });
+    if (route.startsWith('/api/boss/file/')) {
+      const f = boss.findFile(route.slice(15));
+      if (!f) return reply(404, 'text/plain', 'Not found');
+      const data = fs.readFileSync(f.path), download = !f.type || req.url.endsWith('?download');
+      const name = encodeURIComponent(f.name).replace(/['()*]/g, (x) => '%' + x.charCodeAt(0).toString(16));
+      res.writeHead(200, { ...HEADERS, 'Content-Type': f.type || 'application/octet-stream', 'Content-Length': data.length, 'Content-Disposition': `${download ? 'attachment' : 'inline'}; filename*=UTF-8''${name}` });
+      return res.end(req.method === 'HEAD' ? undefined : data);
+    }
+    const file = route === '/' ? 'index.html' : route.slice(1);
+    if (!/^[a-z][a-z0-9-]*\.[a-z0-9]+$/.test(file)) return reply(404, 'text/plain', 'Not found');
+    return reply(200, TYPES[path.extname(file)] || 'application/octet-stream', fs.readFileSync(path.join(PUBLIC, file)));
+  } catch (e) {
+    return reply(e.code === 'ENOENT' ? 404 : 500, 'text/plain', 'It did not work');
+  }
+});
+
+function listen(port, ready) {
+  // The log gets the kind of error and the place, not the message: it could quote data.
+  process.on('uncaughtException', (e) => {
+    const where = String(e && e.stack).split('\n').filter((l) => /^\s+at /.test(l)).slice(0, 6).join('\n');
+    console.error(`${(e && e.name) || 'Error'} ${(e && e.code) || ''}\n${where}`);
+    process.exit(1);
+  });
+  deleteOld(); boss.deleteOld();
+  setInterval(() => { deleteOld(); boss.deleteOld(); }, 864e5).unref();
+  server.listen(port, '127.0.0.1', ready);
+}
+module.exports = { server, listen, overview, INVITE };

@@ -1,0 +1,163 @@
+'use strict';
+// Starts the real server on a throwaway port and folder, with the invented chats of the demo.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const http = require('http');
+const os = require('os');
+const path = require('path');
+const { spawn, spawnSync } = require('child_process');
+const { scene, choose, extras, cleanEnv, SECRET } = require('../src/demo.js');
+
+const PANEL = path.join(__dirname, '..', 'bin', 'panel.js'), PORT = 20000 + (process.pid % 20000);
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'panel-test-')), data = path.join(dir, 'data'), projects = path.join(dir, 'projects');
+const env = { ...cleanEnv(), PANEL_DATA: data, PANEL_PORT: String(PORT), PANEL_USAGE: '0', PANEL_CLAUDE_HOME: path.join(data, 'claude') };
+let child;
+
+function ask(route, { method = 'GET', headers = {}, body } = {}) {
+  return new Promise((done, fail) => {
+    const req = http.request({ host: '127.0.0.1', port: PORT, path: route, method, headers: { Host: `localhost:${PORT}`, ...headers } }, (res) => {
+      const parts = []; res.on('data', (c) => parts.push(c)).on('end', () => done({ code: res.statusCode, headers: res.headers, text: Buffer.concat(parts).toString('utf8') }));
+    });
+    req.on('error', fail); req.end(body);
+  });
+}
+const post = (route, o, headers = {}) => ask(route, { method: 'POST', headers: { Origin: `http://localhost:${PORT}`, 'Content-Type': 'application/json', ...headers }, body: typeof o === 'string' ? o : JSON.stringify(o) });
+const cards = async () => JSON.parse((await ask('/api/sessions')).text);
+const boss = (args, input = '', id = 'demo-boss') => spawnSync(process.execPath, [PANEL, 'boss', ...args], { input, encoding: 'utf8', env: { ...env, CLAUDE_CODE_SESSION_ID: id } });
+
+test.before(async () => {
+  scene(data, projects);
+  extras(data);
+  child = spawn(process.execPath, [PANEL, 'serve'], { env, stdio: ['ignore', 'pipe', 'inherit'] });
+  await new Promise((done, fail) => { child.stdout.once('data', done); child.once('exit', () => fail(new Error('The server did not start'))); });
+});
+test.after(async () => {
+  if (child.exitCode === null) { const gone = new Promise((r) => child.once('exit', r)); child.kill(); await gone; }
+  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+});
+
+test('without a BOSS there is an invitation', async () => {
+  const o = await cards();
+  assert.equal(o.boss.set, false);
+  assert.match(o.boss.invite, /boss claim$/);
+  assert.ok(o.sessions.every((s) => s.look.kind === 'base'), 'without a main AI, everybody wears the base character');
+  assert.equal((await post('/api/boss', { text: 'Hello' })).code, 409);
+});
+
+test('the BOSS is chosen from its own chat, and its AI gets a character per project', async () => {
+  assert.equal(choose(data, 'claude', 'demo-boss').status, 0);
+  const o = await cards(), of = (name) => o.sessions.find((s) => s.name === name);
+  assert.equal(o.sessions.filter((s) => s.boss).length, 1);
+  assert.deepEqual(of('Front desk').look, { character: 'quill', kind: 'boss', room: 'clock' });
+  const mine = o.sessions.filter((s) => s.look.kind === 'project');
+  assert.equal(mine.length, 5);
+  assert.equal(new Set(mine.map((s) => s.look.color)).size, 5, 'the first projects have different colors');
+  assert.ok(mine.every((s) => s.look.character === 'quill'));
+  assert.equal(of('Quick question').look.kind, 'base');
+  assert.equal(o.sessions.find((s) => s.ai === 'ChatGPT').look.character, 'echo');
+  assert.equal(o.sessions.find((s) => s.ai === 'ChatGPT').look.kind, 'base');
+  assert.deepEqual(o.sessions.find((s) => s.ai === 'Antigravity').look, { character: 'dew', kind: 'base', room: 'space' });
+  assert.deepEqual((await cards()).sessions.map((s) => s.look), o.sessions.map((s) => s.look), 'looks do not change');
+});
+
+test('states, steps and nothing private', async () => {
+  const r = await ask('/api/sessions'), o = JSON.parse(r.text), of = (name) => o.sessions.find((s) => s.name === name);
+  assert.ok(!r.text.includes(SECRET));
+  assert.ok(!r.text.includes('demo-recipes') && !r.text.includes('_key'), 'chat ids stay inside');
+  assert.equal(of('Recipe search').state, 'working');
+  assert.deepEqual(of('Recipe search').plan, { done: 1, total: 4 });
+  assert.equal(of('Recipe search').model, 'Opus 5.6 · medium');
+  assert.equal(of('Watering calendar').state, 'waiting');
+  assert.equal(of('Map of sightings').question, true);
+  assert.equal(of('New drum sounds').state, 'done');
+});
+
+test('"Got it" only dismisses a question', async () => {
+  const o = await cards(), q = o.sessions.find((s) => s.question), p = o.sessions.find((s) => s.name === 'Watering calendar');
+  assert.equal((await post('/api/seen', { id: p.id, ts: p.ts })).code, 409, 'a permission cannot be dismissed');
+  assert.equal((await post('/api/seen', { id: q.id, ts: q.ts - 1 })).code, 409);
+  assert.equal((await post('/api/seen', { id: 'zz', ts: 1 })).code, 400);
+  assert.equal((await post('/api/seen', { id: q.id, ts: q.ts })).code, 200);
+  assert.equal((await cards()).sessions.find((s) => s.id === q.id).state, 'done');
+});
+
+test('only this computer and only its own page', async () => {
+  for (const Host of ['evil.example', '192.168.1.5', 'localhost.evil.example', `my-pc.tail1.ts.net`]) assert.equal((await ask('/api/sessions', { headers: { Host } })).code, 403, Host);
+  assert.equal((await ask('/', { headers: { 'X-Forwarded-For': '1.2.3.4' } })).code, 403);
+  assert.equal((await ask('/', { headers: { 'Tailscale-User-Login': 'a@b.c' } })).code, 403);
+  assert.equal((await ask('/', { headers: { Host: 'my-pc.tail1.ts.net', 'Tailscale-User-Login': 'a@b.c' } })).code, 403);
+  for (const headers of [{ Origin: 'https://evil.example' }, { Origin: 'null' }, { 'Content-Type': 'text/plain' }, { 'Sec-Fetch-Site': 'cross-site' }]) assert.equal((await post('/api/boss', { text: 'x' }, headers)).code, 403);
+  assert.equal((await ask('/api/boss', { method: 'POST', body: '{}' })).code, 403, 'without Origin');
+  assert.equal((await ask('/api/sessions', { method: 'DELETE' })).code, 405);
+});
+
+test('files: only the ones in public, with a strict policy', async () => {
+  const r = await ask('/');
+  assert.equal(r.code, 200);
+  assert.match(r.headers['content-security-policy'], /default-src 'self'/);
+  assert.ok(!/unsafe|\bdata:/.test(r.headers['content-security-policy']));
+  assert.equal(r.headers['access-control-allow-origin'], undefined);
+  for (const p of ['/../package.json', '/..%2fpackage.json', '/data/config.json', '/.env', '/server.js', '/public/index.html', '//x']) assert.equal((await ask(p)).code, 404, p);
+  for (const [f, type] of [['app.webmanifest', 'application/manifest+json'], ['sw.js', 'text/javascript'], ['icon-512.png', 'image/png'], ['icon.svg', 'image/svg+xml']]) {
+    const x = await ask(`/${f}`); assert.equal(x.code, 200, f); assert.ok(x.headers['content-type'].startsWith(type));
+  }
+});
+
+test('the server only listens on this computer', async () => {
+  const other = Object.values(os.networkInterfaces()).flat().find((i) => i.family === 'IPv4' && !i.internal);
+  if (!other) return;
+  const answered = await new Promise((done) => { const q = http.get({ host: other.address, port: PORT, timeout: 1500 }, () => done(true)); q.on('error', () => done(false)).on('timeout', () => { q.destroy(); done(false); }); });
+  assert.equal(answered, false);
+});
+
+test('mailbox of the BOSS, there and back', async () => {
+  assert.equal((await post('/api/boss', { text: '  ' })).code, 400);
+  assert.equal((await post('/api/boss', 'nope')).code, 400);
+  assert.equal((await post('/api/boss', { text: 'x'.repeat(4001) })).code, 413);
+  assert.equal((await post('/api/boss', { text: 'How is it going?' })).code, 200);
+  assert.match(boss(['check'], '', 'demo-music').stdout, /Only the BOSS chat/);
+  const wait = boss(['wait']);
+  assert.equal(wait.status, 0);
+  assert.match(wait.stdout, /How is it going\?/);
+  assert.match(wait.stdout, /cannot approve permissions/);
+  assert.match(boss(['check']).stdout, /No new messages/);
+
+  const good = path.join(projects, 'result.txt'), bad = path.join(projects, '.env'), html = path.join(projects, 'page.html');
+  fs.mkdirSync(projects, { recursive: true }); fs.writeFileSync(good, 'fine'); fs.writeFileSync(bad, 'A=1'); fs.writeFileSync(html, '<script>1</script>');
+  assert.match(boss(['reply', '--file', bad], 'x').stdout, /cannot be sent/);
+  assert.equal(boss(['reply', '--file', bad], 'x').status, 1);
+  assert.match(boss(['reply', '--file', PANEL], 'x').stdout, /cannot be sent/);
+  assert.equal(boss(['reply', '--file', good, '--file', html], 'All good: ñ ✓').status, 0);
+  const o = JSON.parse((await ask('/api/boss')).text), last = o.messages.at(-1);
+  assert.equal(last.text, 'All good: ñ ✓');
+  assert.ok(!JSON.stringify(o).includes('projects'), 'no folders of the computer');
+  const [a, b] = last.files;
+  const x = await ask(`/api/boss/file/${a.id}`), y = await ask(`/api/boss/file/${b.id}`);
+  assert.equal(x.text, 'fine'); assert.match(x.headers['content-disposition'], /^inline/);
+  assert.match(y.headers['content-disposition'], /^attachment/); assert.equal(y.headers['content-type'], 'application/octet-stream');
+  assert.equal((await ask('/api/boss/file/../session.json')).code, 404);
+});
+
+test('a few messages per minute at most', async () => {
+  const codes = [];
+  for (let i = 0; i < 12; i++) codes.push((await post('/api/boss', { text: `m${i}` })).code);
+  assert.ok(codes.includes(429));
+});
+
+test('another AI can be the BOSS, and the characters follow it', async () => {
+  assert.equal(choose(data, 'codex', 'demo-codex-1').status, 0);
+  const o = await cards(), chief = o.sessions.find((s) => s.boss);
+  assert.deepEqual(chief.look, { character: 'echo', kind: 'boss', room: 'clock' });
+  assert.equal(o.boss.wakes, false);
+  assert.ok(o.sessions.filter((s) => s.ai === 'Claude').every((s) => s.look.kind === 'base'));
+  assert.match(spawnSync(process.execPath, [PANEL, 'boss', 'release'], { encoding: 'utf8', env: { ...env, CODEX_THREAD_ID: 'demo-codex-1' } }).stdout, /no longer/);
+  assert.equal((await cards()).boss.set, false);
+});
+
+test('status and stop see this panel', () => {
+  const run = (c) => spawnSync(process.execPath, [PANEL, c], { encoding: 'utf8', env });
+  assert.match(run('status').stdout, /^Running/);
+  assert.match(run('stop').stdout, /Stopped/);
+  assert.match(run('status').stdout, /^Not running/);
+});

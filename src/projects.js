@@ -1,0 +1,43 @@
+'use strict';
+// From a folder to its project: the Git repository that contains it, or the folder itself.
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const cache = new Map();
+const HOME = path.resolve(os.homedir());
+const LOOSE = new Set([HOME, path.resolve(os.tmpdir()), ...['Desktop', 'Documents', 'Downloads'].map((d) => path.join(HOME, d))].map(norm));
+function norm(p) { return process.platform === 'linux' ? p : p.toLowerCase(); }
+
+// .git is a folder in a repository and a small text file in a worktree, which points to the main one.
+function gitRoot(folder) {
+  for (let d = folder, i = 0; i < 40; i++) {
+    if (LOOSE.has(norm(d))) return null; // a repository in the home folder does not turn everything into one project
+    const g = path.join(d, '.git');
+    try {
+      const st = fs.statSync(g);
+      if (st.isDirectory()) return d;
+      const m = st.size < 4096 && /^gitdir:\s*(.+?)[\\/]\.git[\\/]worktrees[\\/][^\\/]+\s*$/m.exec(fs.readFileSync(g, 'utf8'));
+      return m ? path.resolve(d, m[1]) : d;
+    } catch { /* keep going up */ }
+    const up = path.dirname(d);
+    if (up === d) return null;
+    d = up;
+  }
+  return null;
+}
+
+// Returns { root, name }; root is null for a loose chat (home, desktop, downloads, a whole drive).
+function projectOf(folder) {
+  const raw = String(folder || '');
+  if (!raw || !path.isAbsolute(raw)) return { root: null, name: 'No project' };
+  if (cache.has(raw)) return cache.get(raw);
+  const full = path.resolve(raw.replace(/[\\/]\.claude[\\/]worktrees[\\/].*$/, ''));
+  const root = gitRoot(full) || full;
+  const loose = LOOSE.has(norm(root)) || path.dirname(root) === root;
+  const r = loose ? { root: null, name: 'No project' } : { root: norm(root), name: path.basename(root) };
+  if (cache.size > 500) cache.clear();
+  cache.set(raw, r);
+  return r;
+}
+module.exports = { projectOf };

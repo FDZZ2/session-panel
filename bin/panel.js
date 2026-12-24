@@ -1,0 +1,120 @@
+#!/usr/bin/env node
+'use strict';
+const fs = require('fs');
+const http = require('http');
+const path = require('path');
+const { spawn } = require('child_process');
+const readline = require('readline/promises');
+
+const [major] = process.versions.node.split('.').map(Number);
+if (major < 20) { console.error('Session Panel needs Node.js 20 or newer: https://nodejs.org'); process.exit(1); }
+
+const { DATA, ROOT } = require('../src/paths.js');
+const { alive, pause, readJson, writeJson } = require('../src/files.js');
+
+const PORT = Number(process.env.PANEL_PORT) || 4747, URL = `http://localhost:${PORT}`;
+const HELP = `Session Panel
+
+  start [--no-open]    Start the panel in the background and open it
+  stop                 Stop it
+  status               Say if it is running and which AIs are connected
+  serve                Run it in this window (Ctrl+C stops it)
+  demo                 Show it with invented chats, without touching anything of yours
+
+  install [ai ...]     Connect your AIs: claude, codex, antigravity, gemini
+  uninstall [ai ...]   Disconnect them
+      --dry-run        Only show what would change
+      --yes            Do not ask (use it only after reading the preview)
+  autostart on|off     Start the panel when you sign in
+
+  boss claim           Run inside a chat: that chat becomes the BOSS
+  boss wait|check|reply|release
+
+Address: ${URL}   Another port: set PANEL_PORT`;
+
+const [command = 'help', ...rest] = process.argv.slice(2);
+const flag = (f) => rest.includes(f), names = rest.filter((x) => !x.startsWith('-'));
+const fail = (text) => { console.error(text); process.exitCode = 1; };
+
+const ping = (port = PORT) => new Promise((done) => {
+  const req = http.get({ host: '127.0.0.1', port, path: '/api/ping', headers: { Host: `localhost:${port}` }, timeout: 1500 }, (res) => {
+    let s = ''; res.on('data', (c) => { s += c; if (s.length > 1000) req.destroy(); }).on('end', () => { try { const o = JSON.parse(s); done(o.app === 'session-panel' ? o : { other: true }); } catch { done({ other: true }); } });
+  });
+  req.on('timeout', () => req.destroy()).on('error', (e) => done(e.code === 'ECONNREFUSED' ? null : { other: true }));
+});
+const pidFile = path.join(DATA, `server-${PORT}.json`);
+
+function openBrowser() {
+  const [file, args] = process.platform === 'win32' ? ['rundll32.exe', ['url.dll,FileProtocolHandler', URL]] : process.platform === 'darwin' ? ['open', [URL]] : ['xdg-open', [URL]];
+  try { spawn(file, args, { detached: true, stdio: 'ignore' }).on('error', () => {}).unref(); } catch { /* the address is printed anyway */ }
+}
+async function start() {
+  const now = await ping();
+  if (now && now.other) return fail(`Another program is using port ${PORT}. Choose another one with PANEL_PORT.`);
+  if (!now) {
+    fs.mkdirSync(DATA, { recursive: true, mode: 0o700 });
+    const file = path.join(DATA, 'panel.log');
+    try { if (fs.statSync(file).size > 64e3) fs.truncateSync(file); } catch { /* there is none yet */ }
+    const log = fs.openSync(file, 'a', 0o600);
+    spawn(process.execPath, [__filename, 'serve'], { cwd: ROOT, detached: true, windowsHide: true, stdio: ['ignore', log, log] }).unref();
+    let up = null;
+    for (let i = 0; i < 40 && !up; i++) { pause(150); up = await ping(); }
+    if (!up || up.other) return fail(`It did not start. The reason may be in ${file}`);
+  }
+  console.log(`${now ? 'It was already running' : 'Running'}: ${URL}`);
+  if (!flag('--no-open')) openBrowser();
+}
+async function stop() {
+  const now = await ping(), saved = readJson(pidFile);
+  if (!now || now.other) return console.log('It is not running.');
+  // Only the process that answered as this panel and that this folder started.
+  if (!saved || saved.pid !== now.pid) return fail('A panel is running, but it was started from another folder. Stop it from there.');
+  process.kill(now.pid);
+  for (let i = 0; i < 20 && alive(now.pid); i++) pause(100);
+  fs.rmSync(pidFile, { force: true });
+  console.log('Stopped.');
+}
+async function status() {
+  const now = await ping(), { connected = [] } = require('../src/config.js').load(), { get } = require('../src/adapters/index.js');
+  console.log(now && !now.other ? `Running: ${URL}` : 'Not running.');
+  console.log(`Connected: ${connected.map((id) => get(id).product).join(', ') || 'none yet (run: install)'}`);
+  const b = require('../src/boss.js').current();
+  console.log(`BOSS: ${b ? `a ${get(b.source).product} chat` : 'none yet'}`);
+}
+function serve() {
+  const { server, listen } = require('../src/server.js');
+  server.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is already in use. If it is the panel, open ${URL}` : e.message); process.exit(1); });
+  listen(PORT, () => { writeJson(pidFile, { pid: process.pid }); console.log(`Session Panel: ${URL}`); });
+}
+async function ask(question) {
+  if (flag('--yes')) return true;
+  if (!process.stdin.isTTY) { console.log(`${question}\nThis needs a yes from the person. Show them the preview above; if they agree, run it again with --yes.`); return false; }
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  try { return /^y(es)?$/i.test((await rl.question(`${question} (y/N) `)).trim()); } finally { rl.close(); }
+}
+async function setup(remove) {
+  const { run, IDS } = require('../src/setup/install.js');
+  const bad = names.filter((n) => !IDS.includes(n));
+  if (bad.length) return fail(`Unknown AI: ${bad.join(', ')}. Use: ${IDS.join(', ')}`);
+  if (!(await run({ remove, wanted: names, dryRun: flag('--dry-run'), ask }))) process.exitCode = 1;
+}
+async function main() {
+  switch (command) {
+    case 'start': return start();
+    case 'stop': return stop();
+    case 'status': return status();
+    case 'serve': return serve();
+    case 'demo': return require('../src/demo.js').run();
+    case 'install': return setup(false);
+    case 'uninstall': return setup(true);
+    case 'autostart':
+      if (!['on', 'off'].includes(names[0])) return fail('Use: autostart on, or autostart off');
+      if (!(await require('../src/setup/autostart.js').run(names[0] === 'on', { ask, dryRun: flag('--dry-run') }))) process.exitCode = 1;
+      return undefined;
+    case 'boss': return require('../src/boss-command.js').run(rest);
+    case 'phone': return require('../src/setup/phone.js').run(names[0], { ask });
+    case 'help': case '--help': case '-h': return console.log(HELP);
+    default: return fail(`Unknown command: ${command}\n\n${HELP}`);
+  }
+}
+main().catch((e) => fail(e.message));

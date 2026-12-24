@@ -1,0 +1,56 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { compute, HIDE, NO_SIGNAL, RESTS } = require('../src/state.js');
+const { modelName, modelOf } = require('../src/models.js');
+const { sanitize } = require('../src/sanitize.js');
+
+const NOW = 1e12, at = (s, extra = {}) => ({ ts: NOW - s * 1000, ...extra });
+const state = (ev, record = null, open = null) => { const r = compute(ev, record, open, NOW); return r && r.state; };
+
+test('working, waiting, done and idle', () => {
+  assert.equal(state({ turn: at(5) }), 'working');
+  assert.equal(state({ turn: at(9), step: at(5, { step: 'Reading files' }) }), 'working');
+  assert.equal(state({ turn: at(9), step: at(5), permission: at(4, { step: 'x' }) }), 'waiting');
+  assert.equal(state({ turn: at(9), step: at(5), permission: at(4), batch: at(2) }), 'working');
+  assert.equal(state({ turn: at(9), step: at(5, { waits: true }) }), 'waiting');
+  assert.equal(state({ turn: at(9), end: at(1) }), 'done');
+  assert.equal(state({ turn: at(9), end: at(1, { question: true }) }), 'waiting');
+  assert.equal(state({ turn: at(9), error: at(1, { limit: true }) }), 'waiting');
+  assert.equal(state({ turn: at(9), interrupted: at(1) }), 'idle');
+  assert.equal(state({ start: at(1) }), 'idle');
+  assert.equal(state({}), null);
+});
+test('an answered question stops waiting', () => {
+  const end = at(9, { question: true });
+  assert.equal(state({ turn: at(20), end, seen: { ts: end.ts } }), 'done');
+  assert.equal(state({ turn: at(3), end }), 'working');
+});
+test('old news is not believed', () => {
+  assert.equal(state({ turn: at(NO_SIGNAL / 1000 + 5) }), 'idle');
+  assert.equal(state({ turn: at(RESTS / 1000 + 9), end: at(RESTS / 1000 + 5) }), 'idle');
+  assert.equal(state({ turn: at(HIDE / 1000 + 9), end: at(HIDE / 1000 + 5) }), null);
+  assert.equal(state({ turn: at(5) }, null, false), 'idle');
+});
+test('the local record of Claude Code fills the gaps', () => {
+  assert.equal(state({}, { state: 'busy', ts: NOW - 5000 }, true), 'working');
+  assert.equal(state({ turn: at(60) }, { state: 'idle', ts: NOW - 5000 }, true), 'done');
+});
+test('the plan gives the current and the next step', () => {
+  const r = compute({ turn: at(9), step: at(2, { step: 'Editing files' }), plan: at(5, { steps: [{ t: 'A', s: 'completed' }, { t: 'B', s: 'in_progress' }, { t: 'C', s: 'pending' }] }) }, null, null, NOW);
+  assert.deepEqual([r.step, r.detail, r.next, r.plan], ['B', 'Editing files', 'C', { done: 1, total: 3 }]);
+});
+test('model names, without guessing', () => {
+  assert.equal(modelName('claude-opus-5-6'), 'Opus 5.6');
+  assert.equal(modelName('claude-haiku-5-5-20260101'), 'Haiku 5.5');
+  assert.equal(modelName('gpt-5-codex'), 'GPT-5 Codex');
+  assert.equal(modelName('gemini-4-neon-high'), 'Gemini 4 Neon · high');
+  assert.equal(modelName('something-else'), null);
+  assert.equal(modelOf({ a: { ts: 1, model: 'claude-opus-5-6', effort: 'high' }, b: { ts: 2, model: 'claude-opus-5-6' } }), 'Opus 5.6 · high');
+});
+test('sanitize hides private data', () => {
+  assert.equal(sanitize('Mail a@b.com about $1,200 and 1234567'), 'Mail … about $… and …');
+  assert.equal(sanitize('key sk1234567890abcdefghijklmnop end'), 'key … end');
+  assert.equal(sanitize('Fix page 12'), 'Fix page 12');
+  assert.equal(sanitize('x'.repeat(200), 20).length, 20);
+});

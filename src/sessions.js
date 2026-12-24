@@ -1,0 +1,114 @@
+'use strict';
+// Reads what the hooks saved and builds the list of cards.
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { SESSIONS } = require('./paths.js');
+const { readJson, writeJson, list } = require('./files.js');
+const { sanitize } = require('./sanitize.js');
+const { compute } = require('./state.js');
+const { modelOf } = require('./models.js');
+const { projectOf } = require('./projects.js');
+const { ADAPTERS, get } = require('./adapters/index.js');
+const { load } = require('./config.js');
+const looks = require('./looks.js');
+const boss = require('./boss.js');
+const { FOLDER } = require('./usage.js');
+
+const SID = /^[\w-]{6,64}$/;
+const cardId = (source, id) => crypto.createHash('sha256').update(`${source}:${id}`).digest('hex').slice(0, 16);
+
+function eventsOf(source, id) {
+  const ev = {}, dir = path.join(SESSIONS, source, id);
+  for (const f of list(dir)) {
+    if (!f.endsWith('.json')) continue;
+    const o = readJson(path.join(dir, f));
+    if (o && o.ts) ev[f.slice(0, -5)] = o;
+  }
+  return ev;
+}
+const connected = () => ADAPTERS.filter((a) => list(path.join(SESSIONS, a.id)).length > 0);
+
+// The main AI is the BOSS's. Without a BOSS, the only one the person connected (the installer notes it).
+function mainCharacter() {
+  const b = boss.current(), a = get(b ? b.source : load().mainAi);
+  return a ? a.character : null;
+}
+
+// Returns { cards, bossCard, bossRecord }. Each card also carries _key (source and id), which the server removes.
+function sessions(now = Date.now()) {
+  const cards = [], main = mainCharacter(), chief = boss.current(), records = new Map(), order = new Map();
+  for (const a of ADAPTERS) {
+    const rec = a.records ? a.records() : new Map();
+    records.set(a.id, rec);
+    const ids = new Set([...list(path.join(SESSIONS, a.id)).filter((d) => SID.test(d)), ...[...rec.keys()].filter((d) => SID.test(d))]);
+    for (const id of ids) {
+      const record = rec.get(id) || null, ev = eventsOf(a.id, id);
+      const folder = String((ev.origin && ev.origin.folder) || (record && record.folder) || '');
+      if (path.basename(folder) === path.basename(FOLDER)) continue; // the usage check is not a chat
+      const isBoss = !!chief && chief.source === a.id && chief.id === id;
+      const open = record ? true : a.records && rec.size ? false : closed(ev) ? false : null;
+      const s = compute(ev, record, open, now);
+      if (!s || (!record && a.deleted && a.deleted(id))) continue;
+      const project = projectOf(folder), name = sanitize(project.name, 40);
+      const title = (record && record.name) || (Object.values(ev).sort((x, y) => y.ts - x.ts).find((e) => e.name) || {}).name;
+      const look = isBoss ? looks.boss(a.character) : a.character === main && project.root ? looks.project(a.character, project.root) : looks.base(a.character);
+      cards.push({
+        id: cardId(a.id, id), name: title || (project.root ? name : `${a.product} chat`), project: name, ai: a.name, look, model: modelOf(ev), ...s,
+        ...(isBoss ? { boss: true } : {}), ...(record && record.open ? { open: record.open } : {}), _key: { source: a.id, id },
+      });
+      if (!order.has(name)) order.set(name, isBoss ? 0 : 1);
+      if (isBoss) order.set(name, 0);
+    }
+  }
+  // A fixed place, never by activity: the BOSS's project first, then by project name and by chat.
+  cards.sort((a, b) => order.get(a.project) - order.get(b.project) || a.project.localeCompare(b.project) || (a.id < b.id ? -1 : 1));
+  const bossCard = cards.find((c) => c.boss) || null;
+  return { cards, bossCard, bossRecord: chief ? records.get(chief.source).get(chief.id) || null : null };
+}
+function closed(ev) { return !!ev.exit && Object.entries(ev).every(([k, e]) => k === 'exit' || k === 'seen' || e.ts <= ev.exit.ts); }
+
+// Up to 12 characters for the office: the BOSS, the ones in use, the helpers and then older projects.
+function office(cards) {
+  const main = mainCharacter(), chief = boss.current(), all = [];
+  if (chief && get(chief.source)) all.push(looks.boss(get(chief.source).character));
+  const helpers = connected().map((a) => a.character).filter((c) => c !== main).map(looks.base);
+  all.push(...helpers, ...cards.map((c) => c.look));
+  if (main) all.push(...looks.recent(main, 12), looks.base(main));
+  const seen = new Set();
+  return all.filter((l) => { const k = JSON.stringify(l); return seen.has(k) ? false : seen.add(k); }).slice(0, 12);
+}
+
+// What the BOSS is waiting for. It is answered in its own chat, never from the panel.
+function bossInfo({ bossCard, bossRecord }) {
+  const chief = boss.current();
+  if (!chief || !get(chief.source)) return null;
+  const a = get(chief.source), w = bossCard && bossCard.state === 'waiting' ? bossCard : null;
+  return {
+    look: looks.boss(a.character), ai: a.name, wakes: a.wakes, waits: w ? w.step : null,
+    ...(w && (w.question || w.limit) ? { seen: { id: w.id, ts: w.ts, limit: !!w.limit } } : {}),
+    open: (bossRecord && bossRecord.open) || null,
+    live: a.records ? !!bossRecord : !!bossCard && bossCard.step !== 'Session closed',
+  };
+}
+
+// "Got it": stores the time of the dismissed question. Only for a chat that is still waiting on exactly that
+// question or usage limit; permissions and other errors cannot be dismissed.
+function markSeen(id, ts) {
+  if (typeof id !== 'string' || !/^[a-f0-9]{16}$/.test(id) || !Number.isSafeInteger(ts)) return 400;
+  const s = sessions().cards.find((x) => x.id === id);
+  if (!s) return 404;
+  if (!(s.question || s.limit) || s.ts !== ts) return 409;
+  writeJson(path.join(SESSIONS, s._key.source, s._key.id, 'seen.json'), { ts });
+  return 200;
+}
+
+function deleteOld(now = Date.now()) {
+  const chief = boss.current();
+  for (const a of ADAPTERS) for (const d of list(path.join(SESSIONS, a.id))) {
+    if (!SID.test(d) || (chief && chief.source === a.id && chief.id === d)) continue;
+    const dir = path.join(SESSIONS, a.id, d);
+    try { if (now - fs.statSync(dir).mtimeMs > 7 * 864e5) fs.rmSync(dir, { recursive: true, force: true }); } catch { /* in use */ }
+  }
+}
+module.exports = { sessions, office, bossInfo, markSeen, connected, deleteOld, cardId };

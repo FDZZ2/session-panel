@@ -1,0 +1,37 @@
+'use strict';
+// Google Antigravity (CLI and app). Hooks: https://antigravity.google/docs/hooks
+// It has no event for permission prompts, for a new message or for closing the chat, and it does not send
+// the last answer. The panel therefore cannot know if a chat waits for a permission or ended with a question.
+const os = require('os');
+const path = require('path');
+const { ASK, stepName } = require('./common.js');
+
+const home = () => process.env.PANEL_GEMINI_HOME || path.join(os.homedir(), '.gemini');
+const TOOLS = [
+  [/^(write_file|edit_file)$/, 'edit'], [/^(read_file|read_resource|list_resources)$/, 'read'], [/^search_web$/, 'web'],
+  [/^(run_command|manage_task)$/, 'shell'], [/subagent|^send_message$/, 'delegate'], [/^generate_image$/, 'image'], [/^browser_/, 'browser'],
+];
+
+function read(e) {
+  const root = e.rootConversationId || e.conversationId, agent = root !== e.conversationId ? e.conversationId : undefined;
+  const call = e.toolCall || {}, tool = String(call.name || '');
+  let r = null;
+  switch (e.hookEventName) {
+    case 'SessionStart': r = ['start', {}]; break;
+    case 'PreInvocation': r = [e.invocationNum === 0 ? 'turn' : 'batch', {}]; break;
+    case 'PreToolUse': r = ['step', tool === 'ask_question' ? { step: ASK, waits: true } : { step: stepName(TOOLS, tool) }]; break;
+    case 'PostToolUse': r = ['batch', {}]; break;
+    case 'Stop':
+      r = e.terminationReason === 'USER_CANCELED' ? ['interrupted', {}]
+        : e.terminationReason === 'ERROR' ? ['error', { limit: false }]
+        : ['end', { question: false, helpers: e.fullyIdle === false ? 1 : 0 }];
+      break;
+    default: return null;
+  }
+  if (agent) r = ['agent', { agent }];
+  return {
+    id: root, folder: e.cwd || (Array.isArray(e.workspacePaths) ? e.workspacePaths[0] : '') || '', type: r[0], data: r[1], agent, model: e.modelName,
+    command: e.hookEventName === 'PreToolUse' && tool === 'run_command' ? (call.args || {}).CommandLine : undefined,
+  };
+}
+module.exports = { id: 'antigravity', name: 'Antigravity', product: 'Antigravity', character: 'dew', sessionEnv: null, wakes: false, home, read, reply: '{}' };

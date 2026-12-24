@@ -1,0 +1,15 @@
+{
+  "name": "session-panel",
+  "version": "0.1.0",
+  "private": true,
+  "description": "See your Claude Code, Codex and Antigravity chats as animated pixel-art characters, on your own computer.",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "bin": { "session-panel": "bin/panel.js" },
+  "scripts": {
+    "start": "node bin/panel.js start",
+    "stop": "node bin/panel.js stop",
+    "demo": "node bin/panel.js demo",
+    "test": "node --test"
+  }
+}
