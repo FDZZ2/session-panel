@@ -5,7 +5,10 @@ const MIN = 60e3, HOUR = 60 * MIN;
 const NO_SIGNAL = 30 * MIN;  // "working" without any news for longer than this is no longer believed
 const RESTS = 2 * HOUR;      // finished longer ago than this: resting
 const DEMOTE = 30 * MIN;     // an unanswered closing question loses the main spot
+const HELPER = 30 * MIN;     // a chat that another AI called leaves this long after it became free
 const HIDE = 12 * HOUR;      // closed or silent for longer than this: not shown
+
+const SILENT = 'No news for a while';
 
 const ts = (e) => (e ? e.ts : 0);
 
@@ -85,7 +88,7 @@ function compute(ev, record, open, now) {
     if (r.state === 'working' || r.midTask) r = { state: 'idle', step: 'Session closed', ts: r.ts };
   } else if (open === null && now - r.ts > HIDE) return null;
 
-  if (r.state === 'working' && now - r.ts > NO_SIGNAL && !(record && record.state === 'busy')) r = { state: 'idle', step: 'No news for a while', ts: r.ts };
+  if (r.state === 'working' && now - r.ts > NO_SIGNAL && !(record && record.state === 'busy')) r = { state: 'idle', step: SILENT, ts: r.ts };
   if (r.state === 'done' && now - r.ts > RESTS) r = { state: 'idle', step: 'Resting', ts: r.ts };
 
   const out = { state: r.state, step: r.step, ts: r.ts, plan: null }, plan = planOf(ev);
@@ -99,4 +102,9 @@ function compute(ev, record, open, now) {
   }
   return out;
 }
-module.exports = { compute, NO_SIGNAL, RESTS, DEMOTE, HIDE };
+// s: what compute() returned for a chat that another AI called. "No news" only counts as free from when it stopped being believed.
+function leaves(s, now) {
+  if (s.state !== 'done' && s.state !== 'idle') return false;
+  return now - (s.step === SILENT ? s.ts + NO_SIGNAL : s.ts) >= HELPER;
+}
+module.exports = { compute, leaves, HELPER, NO_SIGNAL, RESTS, DEMOTE, HIDE };

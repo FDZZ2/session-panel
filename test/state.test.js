@@ -54,3 +54,10 @@ test('sanitize hides private data', () => {
   assert.equal(sanitize('Fix page 12'), 'Fix page 12');
   assert.equal(sanitize('x'.repeat(200), 20).length, 20);
 });
+
+test('a chat called by another AI leaves 30 minutes after becoming free, and never before', () => {
+  const { leaves } = require('../src/state.js'), M = 60e3, now = 1e12, at = (state, min, step = '') => leaves({ state, step, ts: now - min * M }, now);
+  assert.deepEqual([at('done', 29), at('done', 30), at('idle', 29), at('idle', 31)], [false, true, false, true]);
+  assert.deepEqual([at('working', 600), at('waiting', 600)], [false, false], 'only the free ones');
+  assert.deepEqual([at('idle', 31, 'No news for a while'), at('idle', 60, 'No news for a while')], [false, true]);
+});

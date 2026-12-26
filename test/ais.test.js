@@ -297,3 +297,28 @@ test('called from a temporary folder, a chat is named after its AI and never aft
     assert.deepEqual([s.name, s.project, s.look.kind, !!s.caller], [name, '', 'base', true]);
   }
 });
+test('a free helper leaves the panel after 30 minutes; an ordinary chat and a working helper stay', (t) => {
+  for (const [from, to] of [['claude', 'codex'], ['codex', 'antigravity'], ['antigravity', 'claude']]) {
+    const c = computer(t, to), env = { [AIS[from].env]: 'chat-caller' }, dir = path.join(c.d, 'data', 'sessions', to);
+    c.chat(to, 'chat-helper', 'garden', env); c.stop(to, 'chat-helper', 'garden', 'Done.', env);
+    c.chat(to, 'chat-normal', 'garden'); c.stop(to, 'chat-normal', 'garden', 'Done.');
+    c.chat(to, 'chat-busy', 'garden', env);
+    const earlier = (min) => { for (const id of ['chat-helper', 'chat-normal']) for (const f of fs.readdirSync(path.join(dir, id))) { const p = path.join(dir, id, f), o = JSON.parse(fs.readFileSync(p, 'utf8')); fs.writeFileSync(p, JSON.stringify({ ...o, ts: o.ts - min * 60e3 })); } };
+    earlier(28); assert.equal(c.see().sessions.length, 3, to);
+    earlier(3);
+    const left = c.see().sessions;
+    assert.deepEqual([left.length, left.filter((s) => s.caller).map((s) => s.state)], [2, ['working']], to);
+    c.chat(to, 'chat-helper', 'garden', env); assert.equal(c.see().sessions.length, 3, 'it comes back if it works again');
+  }
+});
+test('on Windows it finds a program that was installed from inside the Claude app', { skip: process.platform !== 'win32' }, (t) => {
+  const { find } = require('../src/programs.js'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'panel-test-')); t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  const env = { APPDATA: path.join(d, 'Roaming'), LOCALAPPDATA: path.join(d, 'Local'), PATH: path.join(d, 'Roaming', 'npm'), PANEL_ONLY_PATH: '1' };
+  const put = (npm) => { const f = path.join(npm, 'node_modules', '@anthropic-ai', 'claude-code', 'bin', 'claude.exe'); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, ''); fs.writeFileSync(path.join(npm, 'claude.cmd'), ''); return f; };
+  assert.equal(find('claude', env), null);
+  const inside = put(path.join(d, 'Local', 'Packages', 'Claude_abc123', 'LocalCache', 'Roaming', 'npm'));
+  put(path.join(d, 'Local', 'Packages', 'Somebody.Else_abc123', 'LocalCache', 'Roaming', 'npm'));
+  assert.deepEqual(find('claude', env), { file: inside, args: [] });
+  const usual = put(path.join(d, 'Roaming', 'npm'));
+  assert.equal(find('claude', env).file, usual, 'the usual place goes first');
+});

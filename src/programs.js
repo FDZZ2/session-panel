@@ -4,6 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { list } = require('./files.js');
 
 const isFile = (f) => { try { return fs.statSync(f).isFile(); } catch { return false; } };
 // npm leaves a .cmd on Windows, which needs a shell. These are the real programs behind it.
@@ -25,9 +26,25 @@ function codexApp() {
   const file = path.join(String(r.stdout || '').trim().split(/\r?\n/).pop(), 'app', 'resources', 'codex.exe');
   return (app = path.isAbsolute(file) && isFile(file) ? file : null);
 }
+// On Windows, what somebody installs from inside the Claude app stays in a private copy of AppData that only that app
+// sees. A panel started from the desktop or at sign-in has to look there too. Returns the same folder in those copies.
+function privateCopies(dir, env) {
+  if (!env.LOCALAPPDATA) return [];
+  const packages = path.join(env.LOCALAPPDATA, 'Packages');
+  for (const [base, name] of [[env.APPDATA, 'Roaming'], [env.LOCALAPPDATA, 'Local']]) {
+    const rest = base ? path.relative(base, dir) : '..';
+    if (rest.startsWith('..') || path.isAbsolute(rest)) continue;
+    return list(packages).filter((p) => /^Claude_\w+$/.test(p)).map((p) => path.join(packages, p, 'LocalCache', name, rest));
+  }
+  return [];
+}
 function find(name, env = process.env) {
   const dirs = (env.PATH || env.Path || '').split(path.delimiter).filter((d) => path.isAbsolute(d));
   if (!env.PANEL_ONLY_PATH) dirs.push(path.join(os.homedir(), '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin');
+  if (process.platform === 'win32') {
+    if (env.APPDATA && !env.PANEL_ONLY_PATH) dirs.push(path.join(env.APPDATA, 'npm'));
+    dirs.push(...dirs.flatMap((d) => privateCopies(d, env)));
+  }
   for (const d of dirs) {
     if (process.platform !== 'win32') {
       const f = path.join(d, name);

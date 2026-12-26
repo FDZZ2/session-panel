@@ -6,7 +6,7 @@ const crypto = require('crypto');
 const { SESSIONS } = require('./paths.js');
 const { readJson, writeJson, list } = require('./files.js');
 const { sanitize } = require('./sanitize.js');
-const { compute } = require('./state.js');
+const { compute, leaves } = require('./state.js');
 const { modelOf } = require('./models.js');
 const { projectOf, internal, movedTo } = require('./projects.js');
 const { ADAPTERS, get } = require('./adapters/index.js');
@@ -65,7 +65,7 @@ function sessions(now = Date.now(), quiet = false) {
       if (!s || (!record && a.deleted && gone(a, id, ev, now))) continue;
             const title = (record && record.name) || (Object.values(ev).sort((x, y) => y.ts - x.ts).find((e) => e.name) || {}).name;
       const caller = (!isBoss && ev.origin && ev.origin.caller) || null;
-      if (caller) handed(s);
+      if (caller) { handed(s); if (leaves(s, now)) continue; }
       // An AI often calls another one from a temporary folder, whose name says nothing to the person.
       const found = projectOf(folder), project = caller && found.root && internal(found.root) ? { root: null, name: '' } : found, name = sanitize(project.name, 40);
       const look = isBoss ? looks.boss(a.character) : a.character === main && project.root && !caller ? looks.project(a.character, project.root) : looks.base(a.character);
