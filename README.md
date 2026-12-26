@@ -27,7 +27,7 @@ It shows chats from tools that **work on your computer**. It cannot see the norm
 
 A dash means that the tool does not tell anybody about it, so the panel cannot show it. Antigravity reports the questions it asks with its question tool, but not its last answer.
 
-If one AI hands a task to another, the helper appears with its base character, who called it and when it finished. It leaves 30 minutes after it becomes free.
+If one AI hands a task to another, the helper appears with its base character, who called it and when it finished. It leaves 30 minutes after it becomes free. Your own chats stay for 7 days.
 
 Everybody is always at the office. Those who work have their own room, and if the rooms are full they work at a desk outside. Those who finish are free, and those who sleep use the sofa:
 

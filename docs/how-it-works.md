@@ -53,7 +53,7 @@ When a new project has no design, the BOSS is told in its own chat, once for eac
 
 ## When one AI calls another
 
-The commands that an AI runs inherit a variable with the id of its chat. If the helper's hook sees the one of a **different** AI, it notes who called it, and the card says so. A helper has nobody in front of it, so when it finishes it never asks for the person's attention. It leaves the panel 30 minutes after it becomes free, and comes back if it works again.
+The commands that an AI runs inherit a variable with the id of its chat. If the helper's hook sees the one of a **different** AI, it notes who called it, and the card says so. A helper has nobody in front of it, so when it finishes it never asks for the person's attention. It leaves the panel 30 minutes after it becomes free, and comes back if it works again. The other chats stay until 7 days after their last activity, or until you delete them. One that is not known to be open and still waits after 12 hours stops asking for attention and rests with the free ones.
 
 | Caller | Variable | Documented |
 |---|---|---|

@@ -61,3 +61,15 @@ test('a chat called by another AI leaves 30 minutes after becoming free, and nev
   assert.deepEqual([at('working', 600), at('waiting', 600)], [false, false], 'only the free ones');
   assert.deepEqual([at('idle', 31, 'No news for a while'), at('idle', 60, 'No news for a while')], [false, true]);
 });
+
+test('an ordinary chat stays for 7 days, but after 12 hours it stops asking for attention', () => {
+  const day = 864e5, now = 1e12, ev = (ms, more = {}) => ({ turn: { ts: now - ms - 5000 }, end: { ts: now - ms, ...more } });
+  for (const open of [null, false]) {
+    assert.equal(compute(ev(6.9 * day), null, open, now).state, 'idle');
+    assert.equal(compute(ev(7.1 * day), null, open, now), null);
+    const asks = (ms) => compute(ev(ms, { question: true }), null, open, now);
+    assert.equal(asks(11 * 3600e3).state, 'waiting');
+    assert.deepEqual([asks(13 * 3600e3).state, asks(13 * 3600e3).step, asks(13 * 3600e3).question], ['idle', 'Left you a question', undefined]);
+  }
+  assert.equal(compute(ev(2 * day, { question: true }), null, true, now).state, 'waiting', 'one that is open still waits');
+});

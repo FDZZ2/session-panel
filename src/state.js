@@ -6,7 +6,8 @@ const NO_SIGNAL = 30 * MIN;  // "working" without any news for longer than this 
 const RESTS = 2 * HOUR;      // finished longer ago than this: resting
 const DEMOTE = 30 * MIN;     // an unanswered closing question loses the main spot
 const HELPER = 30 * MIN;     // a chat that another AI called leaves this long after it became free
-const HIDE = 12 * HOUR;      // closed or silent for longer than this: not shown
+const STALE = 12 * HOUR;     // not known to be open, and still waiting after this long: it rests with the others
+const HIDE = 7 * 24 * HOUR;  // closed or silent for longer than this: not shown (its data is deleted too, sessions.js)
 
 const SILENT = 'No news for a while';
 
@@ -87,6 +88,7 @@ function compute(ev, record, open, now) {
     if (now - r.ts > HIDE || (ev.exit && ev.exit.cleared)) return null;
     if (r.state === 'working' || r.midTask) r = { state: 'idle', step: 'Session closed', ts: r.ts };
   } else if (open === null && now - r.ts > HIDE) return null;
+  if (!open && r.state === 'waiting' && now - r.ts > STALE) r = { state: 'idle', step: r.step, ts: r.ts };
 
   if (r.state === 'working' && now - r.ts > NO_SIGNAL && !(record && record.state === 'busy')) r = { state: 'idle', step: SILENT, ts: r.ts };
   if (r.state === 'done' && now - r.ts > RESTS) r = { state: 'idle', step: 'Resting', ts: r.ts };
@@ -107,4 +109,4 @@ function leaves(s, now) {
   if (s.state !== 'done' && s.state !== 'idle') return false;
   return now - (s.step === SILENT ? s.ts + NO_SIGNAL : s.ts) >= HELPER;
 }
-module.exports = { compute, leaves, HELPER, NO_SIGNAL, RESTS, DEMOTE, HIDE };
+module.exports = { compute, leaves, HELPER, NO_SIGNAL, RESTS, DEMOTE, STALE, HIDE };

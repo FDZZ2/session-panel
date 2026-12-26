@@ -164,6 +164,7 @@ const Office = (() => {
     // More people working than rooms: the others work at a desk on the floor, before those who only rest.
     const overflow = workers.slice(roomCount), atDesk = new Set(overflow);
     const rest = phone && big ? overflow : [...overflow, ...by('done'), ...idle.slice(seated.length)], anchors = [];
+    let places = 4;
     if (phone && big) {
       if (waitY - 28 >= floor + 42) for (let i = 0; i < 4; i++) anchors.push({ x: 8 + i * 44, y: floor + 2 });
     } else if (phone) {
@@ -182,9 +183,12 @@ const Office = (() => {
         if (anchors.some((a) => Math.abs(a.x - cx) < 34 && Math.abs(a.y - cy) < 22)) continue;
         anchors.push({ x: cx, y: cy });
       }
+      places = anchors.length;
       for (let sx = 10; anchors.length < rest.length && sx < W - 44; sx += 40) if (!(waitBox && sx + 36 > waitBox.x && sx + 4 < waitBox.x + waitBox.w)) anchors.push({ x: sx, y: ri(clamp(fLow, floor + 10, base - 42)) });
     }
     const free = anchors.filter((a) => !byChief(a.x, a.y));
+    // Everybody keeps a fixed place, unless they do not all fit: then the latest ones go first and the others are only on the list.
+    if (rest.length > places) rest.sort((a, b) => atDesk.has(b) - atDesk.has(a) || (b.ts || 0) - (a.ts || 0));
     rest.forEach((c, i) => { if (free[i]) out.push({ c, x: ri(free[i].x), y: ri(free[i].y), z: 1, ...(atDesk.has(c) ? { desk: true } : {}), tag: { x: ri(free[i].x + 20), y: ri(free[i].y + 38) } }); });
 
     const rugEnd = big ? from + span * big + 6 : 0, rightGap = big ? W - rugEnd : 999;

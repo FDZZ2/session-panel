@@ -142,3 +142,11 @@ test('under the title of a loose chat there is only its AI, and who called it', 
     assert.equal(whoText({ name: 'Watering', project: 'garden', ai }), `garden · ${ai}`);
   }
 });
+test('with more free chats than places, the office shows the latest ones', () => {
+  const Office = vm.runInContext('Office', page), many = Array.from({ length: 60 }, (_, i) => ({ id: `c${i}`, seed: i, state: 'done', ts: i, look: looks.base('quill') }));
+  const shown = Office.plan(many, 487, 340, 0).out.map((o) => o.c.ts);
+  assert.ok(shown.length > 3 && shown.length < 60, `${shown.length}`);
+  for (let ts = 59; ts > 54; ts--) assert.ok(shown.includes(ts), `the chat ${ts} is there`);
+  const few = many.slice(0, 4), places = (list) => Office.plan(list, 487, 340, 0).out.map((o) => `${o.c.id}:${o.x}`);
+  assert.deepEqual(places(few), places(few.map((c) => ({ ...c, ts: 100 - c.ts }))), 'if they fit, nobody moves');
+});

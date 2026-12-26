@@ -242,7 +242,7 @@
     W = Math.ceil(r.width / S);
     H = Math.ceil(r.height / S);
     const foot = talk.hidden ? 20 : Math.round((r.bottom - talk.getBoundingClientRect().top) / S) + 12;
-    const people = chats.map(({ id, seed, name, look, state, step, boss }) => ({ id, seed, name: boss ? 'BOSS' : name, look, state, step, boss: Boolean(boss) }));
+    const people = chats.map(({ id, seed, name, look, state, step, boss, ts }) => ({ id, seed, name: boss ? 'BOSS' : name, look, state, step, boss: Boolean(boss), ...(state === 'done' || state === 'idle' ? { ts } : {}) }));
     const key = JSON.stringify([W, H, S, foot, people]);
     if (key === peopleKey) return;
     peopleKey = key;
