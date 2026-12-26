@@ -66,8 +66,12 @@ function planOf(ev) {
 // ev: { turn:{ts}, step:{ts,step}, ... }   record: local session record or null
 // open: true / false / null (unknown)
 function compute(ev, record, open, now) {
-  let r = Object.keys(ev).some((k) => k !== 'origin' && k !== 'seen') ? fromEvents(ev, now) : null;
+  let r = Object.keys(ev).some((k) => k !== 'origin' && k !== 'seen' && k !== 'record') ? fromEvents(ev, now) : null;
 
+  // Closed, and without events of its own: what its record said the last time (sessions.js).
+  if (!record && ev.record && !ev.turn && !ev.end && !(ev.exit && ev.exit.cleared)) {
+    r = { state: ev.record.state === 'idle' ? 'done' : 'idle', step: ev.record.state === 'idle' ? 'Ready for what is next' : 'Session closed', ts: ev.record.ts };
+  }
   if (record && record.ts) {
     const busy = record.state === 'busy';
     if (!r || (r.state === 'idle' && !ev.turn && !ev.end)) {
@@ -84,7 +88,7 @@ function compute(ev, record, open, now) {
   if (!r) return null;
 
   if (open === false) {
-    if (!ev.turn && !ev.end) return null; // opened and closed without being used
+    if (!ev.turn && !ev.end && !ev.record) return null; // opened and closed without being used
     if (now - r.ts > HIDE || (ev.exit && ev.exit.cleared)) return null;
     if (r.state === 'working' || r.midTask) r = { state: 'idle', step: 'Session closed', ts: r.ts };
   } else if (open === null && now - r.ts > HIDE) return null;

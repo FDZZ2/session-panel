@@ -28,6 +28,16 @@ function moved(source, id, ev, folder) {
   ev.origin = { ...ev.origin, folder: to };
   try { writeJson(path.join(SESSIONS, source, id, 'origin.json'), ev.origin); } catch { /* the next time */ }
 }
+// A chat that was already open when the panel was connected may have no events: only the AI's own record names it, and that
+// goes away when the chat closes. The least is saved, with the time of its last activity, to keep it like the others.
+function keep(source, id, ev, record) {
+  if (ev.turn || ev.end || !record.used || !record.ts) return;
+  const old = ev.record, folder = String(record.folder || '');
+  const next = { ts: record.ts, folder: old ? movedTo(old.folder, [folder]) || old.folder : folder, name: record.name || '', state: String(record.state || '') };
+  if (old && Object.keys(next).every((k) => next[k] === old[k])) return;
+  ev.record = next;
+  try { writeJson(path.join(SESSIONS, source, id, 'record.json'), next); } catch { /* the next time */ }
+}
 function eventsOf(source, id) {
   const ev = {}, dir = path.join(SESSIONS, source, id);
   for (const f of list(dir)) {
@@ -57,8 +67,9 @@ function sessions(now = Date.now(), quiet = false) {
     for (const id of ids) {
       const record = rec.get(id) || null, ev = eventsOf(a.id, id);
       if (record) moved(a.id, id, ev, record.folder);
-      const folder = String((ev.origin && ev.origin.folder) || (record && record.folder) || '');
+      const folder = String((ev.origin && ev.origin.folder) || (ev.record && ev.record.folder) || (record && record.folder) || '');
       if (path.basename(folder) === path.basename(FOLDER)) continue; // the usage check is not a chat
+      if (record) keep(a.id, id, ev, record);
       const isBoss = !!chief && chief.source === a.id && chief.id === id;
       const open = record ? true : a.records && rec.size ? false : closed(ev) ? false : null;
       const s = compute(ev, record, open, now);
@@ -113,7 +124,7 @@ function noteDesigns({ cards } = sessions(Date.now(), true)) {
 }
 // For the command that designs the characters.
 function projects() { const character = mainCharacter(); return sessions().cards.filter((c) => c._key.root).map((c) => ({ root: c._key.root, name: c._key.project, character })); }
-function closed(ev) { return !!ev.exit && Object.entries(ev).every(([k, e]) => k === 'exit' || k === 'seen' || e.ts <= ev.exit.ts); }
+function closed(ev) { return !!ev.exit && Object.entries(ev).every(([k, e]) => k === 'exit' || k === 'seen' || k === 'record' || e.ts <= ev.exit.ts); }
 
 // What the BOSS is waiting for. It is answered in its own chat, never from the panel.
 function bossInfo({ bossCard, bossRecord }) {

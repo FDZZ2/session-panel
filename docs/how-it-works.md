@@ -41,7 +41,7 @@ If the panel is off, the hooks still save the state. If a hook fails, the chat g
 
 It respects `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. Before changing a file it saves a copy next to it, named `….backup-<date>.json`. Uninstalling removes only the lines of the panel.
 
-For Claude Code, the panel also looks at the list of open chats in `~/.claude/sessions` to know their names and whether they are still open. That format is internal and could change; without it the panel goes on with the hooks.
+For Claude Code, the panel also looks at the list of open chats in `~/.claude/sessions` to know their names and whether they are still open. That format is internal and could change; without it the panel goes on with the hooks. A chat that has no events yet, because it was open before the panel was connected, is kept from that list with its folder, title, state and the time of its last activity.
 
 ## Characters
 

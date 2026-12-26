@@ -322,3 +322,26 @@ test('on Windows it finds a program that was installed from inside the Claude ap
   const usual = put(path.join(d, 'Roaming', 'npm'));
   assert.equal(find('claude', env).file, usual, 'the usual place goes first');
 });
+test('Claude: a chat known only by its record stays 7 days after closing, counted from its last activity', (t) => {
+  const c = computer(t, 'claude'); c.panel('install', '--yes');
+  const now = Date.now(), H = 3600e3, dir = path.join(c.d, 'claude', 'sessions'), saved = (id) => path.join(c.d, 'data', 'sessions', 'claude', id);
+  const file = (id) => path.join(c.d, 'claude', 'projects', 'p', `${id}.jsonl`), names = () => c.see().sessions.map((s) => s.name).sort();
+  fs.mkdirSync(dir, { recursive: true }); fs.mkdirSync(path.dirname(file('x')), { recursive: true });
+  const open = (n, id, name, ago, more = {}) => { fs.writeFileSync(file(id), ''); fs.writeFileSync(path.join(dir, `${n}.json`), JSON.stringify({ pid: process.pid, sessionId: id, name, cwd: path.join(c.d, 'garden'), status: 'idle', startedAt: now - 200 * H, promptedAt: now - ago, statusUpdatedAt: now - ago, ...more })); };
+  open(1, 'chat-recent', 'Recent', 30 * H); open(2, 'chat-old', 'Old', 169 * H); open(3, 'chat-cut', 'Cut', H, { status: 'busy' });
+  open(4, 'chat-unused', 'Unused', H, { promptedAt: undefined, startedAt: now - H }); open(5, 'chat-loose', 'Loose', 2 * H, { cwd: path.join(c.d, ...LOOSE.claude) });
+  fs.mkdirSync(saved('chat-loose'), { recursive: true }); fs.writeFileSync(path.join(saved('chat-loose'), 'origin.json'), JSON.stringify({ ts: now - 9 * H, folder: path.join(c.d, ...LOOSE.claude) }));
+  assert.equal(c.see().sessions.length, 5);
+  const kept = JSON.parse(fs.readFileSync(path.join(saved('chat-recent'), 'record.json'), 'utf8'));
+  assert.deepEqual([kept.ts, Object.keys(kept).sort()], [now - 30 * H, ['folder', 'name', 'state', 'ts']]);
+  c.see(); assert.equal(JSON.parse(fs.readFileSync(path.join(saved('chat-recent'), 'record.json'), 'utf8')).ts, kept.ts, 'looking does not make it newer');
+  fs.writeFileSync(path.join(saved('chat-loose'), 'exit.json'), JSON.stringify({ ts: now }));
+  for (let n = 1; n < 6; n++) fs.rmSync(path.join(dir, `${n}.json`));
+  assert.deepEqual(names(), ['Cut', 'Loose', 'Recent']);
+  const of = (name) => c.see().sessions.find((s) => s.name === name), r = of('Recent');
+  assert.deepEqual([r.project, r.state, r.step, r.ts, r.look.kind], ['garden', 'idle', 'Resting', now - 30 * H, 'project']);
+  assert.deepEqual([of('Cut').state, of('Cut').step], ['idle', 'Session closed']);
+  open(9, 'chat-other', 'Other', H); assert.deepEqual(names(), ['Cut', 'Loose', 'Other', 'Recent'], 'also with another one open');
+  fs.rmSync(file('chat-recent')); assert.ok(!names().includes('Recent'), 'deleting the chat takes it away at once');
+  open(3, 'chat-cut', 'Cut', 0, { status: 'busy' }); c.chat('claude', 'chat-cut', 'garden'); assert.equal(of('Cut').state, 'working', 'its events win when they arrive');
+});

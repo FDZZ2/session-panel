@@ -38,8 +38,8 @@ function scene(data, folder) {
   Object.assign(agy, { conversationId: 'demo-antigravity-1', rootConversationId: 'demo-antigravity-1', cwd: p('bird-atlas'), workspacePaths: [p('bird-atlas')], modelName: 'gemini-4-neon-high', lastUserInput: SECRET });
   go('antigravity', agy, { hookEventName: 'PreInvocation', invocationNum: 0 }, { hookEventName: 'PreToolUse', toolCall: { id: '1', name: 'generate_image', args: { Prompt: SECRET } } });
 }
-function choose(data, source, id) { // the demo's BOSS, chosen the same way as a real one
-  return spawnSync(process.execPath, [path.join(ROOT, 'bin', 'panel.js'), 'boss', 'claim'], { encoding: 'utf8', env: { ...cleanEnv(), PANEL_DATA: data, ...(source === 'claude' ? { CLAUDE_CODE_SESSION_ID: id } : { CODEX_THREAD_ID: id }) } });
+function choose(data, source, id) { // the demo's BOSS, chosen the same way as a real one, without looking at the real chats
+  return spawnSync(process.execPath, [path.join(ROOT, 'bin', 'panel.js'), 'boss', 'claim'], { encoding: 'utf8', env: { ...cleanEnv(), PANEL_DATA: data, PANEL_CLAUDE_HOME: path.join(data, 'claude'), ...(source === 'claude' ? { CLAUDE_CODE_SESSION_ID: id } : { CODEX_THREAD_ID: id }) } });
 }
 function cleanEnv() { const e = { ...process.env }; for (const a of ADAPTERS) if (a.sessionEnv) delete e[a.sessionEnv]; return e; }
 
