@@ -43,8 +43,7 @@
     return days <= 7 ? `Resets ${DAYS[d.getDay()].slice(0, 3)} ${time}` : `Resets in ${days} days`;
   }
   function whoText(c) {
-    const by = c.caller ? ` · called by ${c.caller.name || c.caller.ai}` : '';
-    return (c.name === c.project ? c.ai : [c.project, c.ai].filter(Boolean).join(' · ')) + by; // without a title, the project is already the name
+    return c.name === c.project ? c.ai : [c.project, c.ai].filter(Boolean).join(' · '); // without a title, the project is already the name
   }
   function metaText(c) {
     const t = c.ts ? ago(c.ts) : '', time = c.basic && t ? (t === 'now' ? 'working now' : `started ${t}`) : t;
@@ -129,19 +128,26 @@
     });
     return b;
   }
+  // Which chat called this one: a line of its own, with the name standing out from the words.
+  function callerLine(c) {
+    if (!c.caller) return [];
+    const p = el('p', 'card-caller', 'Called by ');
+    p.append(el('b', '', c.caller.name || c.caller.ai));
+    return [p];
+  }
   function buildCard(rec) {
     const c = rec.chat, node = rec.node, resting = c.state === 'done' || c.state === 'idle';
     rec.canvas = character(c.look, c.state, c.seed);
     rec.meta = el('p', 'card-meta');
     const text = el('div', resting ? '' : 'card-text'), name = el('h3', '', c.name);
     if (resting) {
-      text.append(name, el('p', '', whoText(c)), rec.meta);
+      text.append(name, el('p', '', whoText(c)), ...callerLine(c), rec.meta);
       rec.room = null;
       node.className = 'rest';
       node.replaceChildren(rec.canvas.v, text);
       return;
     }
-    text.append(name, el('p', 'card-project', whoText(c)), el('p', 'card-step', c.step));
+    text.append(name, el('p', 'card-project', whoText(c)), ...callerLine(c), el('p', 'card-step', c.step));
     if (c.next) text.append(el('p', 'card-next', `Next: ${c.next}`));
     if (c.plan && c.plan.total > 0) {
       const bar = el('div', `card-plan${c.plan.total > 12 ? ' many' : ''}`);

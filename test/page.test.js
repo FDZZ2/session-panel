@@ -134,11 +134,16 @@ test('the design rules: the example is valid and the base characters are the rea
   for (const c of ['quill', 'echo', 'dew']) assert.equal(fs.readFileSync(path.join(docs, 'characters', `${c}.txt`), 'utf8').replace(/\r/g, ''), Draw.bare(c));
   assert.equal(Draw.sheet([looks.base('quill')]).subarray(1, 4).toString(), 'PNG');
 });
-test('under the title of a loose chat there is only its AI, and who called it', () => {
+test('under the title of a loose chat there is only its AI', () => {
   const whoText = vm.runInNewContext(`(${/function whoText\(c\) \{[\s\S]*?\n  \}/.exec(read('app.js').replace(/\r/g, ''))[0]})`);
+  const el = (tag, cls, text) => ({ tag, cls, text, in: [], append(...x) { this.in.push(...x); } });
+  const callerLine = vm.runInNewContext(`(${/function callerLine\(c\) \{[\s\S]*?\n  \}/.exec(read('app.js').replace(/\r/g, ''))[0]})`, { el });
+  const [line] = callerLine({ caller: { ai: 'Claude', name: 'Map of sightings' } });
+  assert.deepEqual([line.text, line.in[0].tag, line.in[0].text], ['Called by ', 'b', 'Map of sightings']);
+  assert.equal(callerLine({ caller: { ai: 'Claude' } })[0].in[0].text, 'Claude'); assert.equal(callerLine({}).length, 0);
   for (const ai of ['Claude', 'ChatGPT', 'Antigravity']) {
     assert.equal(whoText({ name: 'Quick question', project: '', ai }), ai);
-    assert.equal(whoText({ name: 'Quick question', project: '', ai, caller: { ai: 'Claude' } }), `${ai} · called by Claude`);
+    assert.equal(whoText({ name: 'Quick question', project: '', ai, caller: { ai: 'Claude' } }), ai, 'the caller has its own line');
     assert.equal(whoText({ name: 'Watering', project: 'garden', ai }), `garden · ${ai}`);
   }
 });

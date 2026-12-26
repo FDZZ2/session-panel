@@ -99,6 +99,8 @@ canvas { display: block; image-rendering: pixelated; }
 .card-text { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 14px 16px; }
 .card h3 { font-size: 1.25rem; line-height: 1.15; overflow-wrap: anywhere; }
 .card-project, .card-meta, .card-next { font-size: .9375rem; line-height: 1.25; color: var(--secondary); overflow-wrap: anywhere; }
+.card-caller { margin: 3px 0 1px; font-size: .8125rem; line-height: 1.5; color: var(--secondary); overflow-wrap: anywhere; }
+.card-caller b { padding: 1px 6px 2px; font-size: .9375rem; font-weight: 600; color: var(--ink); background: var(--track); display: inline-block; max-width: 100%; line-height: 1.25; }
 .card-step { margin-top: 4px; font-size: 1.0625rem; line-height: 1.25; overflow-wrap: anywhere; }
 .card-next { margin-top: 2px; }
 .card-plan { display: flex; gap: 4px; max-width: 120px; margin-top: 10px; }
