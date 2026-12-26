@@ -34,16 +34,18 @@ function toResult(windows, cost = false) {
   return good.length ? { state: 'ok', windows: good, cost } : { state: 'none', cost };
 }
 
-// `agy usage` says what is left; the panel shows what was used, like the others. Only the Gemini models.
+// `agy usage` says what is left; the panel shows what was used, like the others. Its plan has a
+// separate limit for the Claude and GPT models that come with it: those windows carry a group.
+const OTHERS = 'Claude and GPT';
 function parseAntigravity(text) {
   let o = null;
   try { o = JSON.parse(text); } catch { /* no data */ }
   const login = (s) => /not (signed|logged) in|agy login/i.test(String(s));
   if (!o) return { state: login(text) ? 'login' : 'none', cost: false };
-  const cost = !!(o.usage && o.usage.total_tokens > 0), names = { 'gemini-5h': '5 hours', 'gemini-weekly': 'Week' };
+  const cost = !!(o.usage && o.usage.total_tokens > 0), names = { 'gemini-5h': ['5 hours'], 'gemini-weekly': ['Week'], '3p-5h': ['5 hours', OTHERS], '3p-weekly': ['Week', OTHERS] };
   const buckets = ((o.command && o.command.data && o.command.data.groups) || []).flatMap((g) => g.buckets || []);
   const r = toResult(Object.keys(names).map((id) => buckets.find((b) => b.id === id)).filter((b) => b && b.remaining_fraction >= 0 && b.remaining_fraction <= 1)
-    .map((b) => ({ name: names[b.id], used: Math.round((1 - b.remaining_fraction) * 1000) / 10, resetsAt: Date.parse(b.reset_time) || null })), cost);
+    .map((b) => ({ name: names[b.id][0], ...(names[b.id][1] ? { group: names[b.id][1] } : {}), used: Math.round((1 - b.remaining_fraction) * 1000) / 10, resetsAt: Date.parse(b.reset_time) || null })), cost);
   return r.state === 'none' && login(`${o.response} ${o.error}`) ? { state: 'login', cost } : r;
 }
 
@@ -96,7 +98,7 @@ function run(cmd, source, done) {
 
 // A window that already ended shows as renewed, without a percentage: the old one belonged to the previous period.
 function visible(windows, basic, now) {
-  const v = windows.map((w) => (w.resetsAt && w.resetsAt <= now ? { name: w.name, used: null, resetsAt: null, renewed: true } : w));
+  const v = windows.map((w) => (w.resetsAt && w.resetsAt <= now ? { ...w, used: null, resetsAt: null, renewed: true } : w));
   const first = basic.map((n) => v.find((w) => w.name === n) || { name: n, used: null, resetsAt: null });
   return [...first, ...v.filter((w) => !first.includes(w))];
 }
@@ -128,15 +130,19 @@ function create(source, locate = find, start = run) {
       if (d && d.state === 'ok' && d.ts <= now && Array.isArray(d.windows)) { data = d; tried = d.ts; }
     }
     if (!running && !stopped && now - tried > (RETRY[failures - 1] || EVERY)) ask(cmd);
-    return data ? [{ provider: source.provider, ...data, ...(data.windows ? { windows: visible(data.windows, source.basic, now) } : {}) }] : [];
+    if (!data) return [];
+    if (!data.windows) return [{ provider: source.provider, ...data }];
+    const groups = [...new Set(data.windows.map((w) => w.group).filter(Boolean))];
+    return [undefined, ...groups].map((group) => ({ provider: source.provider, ...data, ...(group ? { group } : {}),
+      windows: visible(data.windows.filter((w) => w.group === group).map(({ group: _, ...w }) => w), source.basic, now) }));
   };
 }
 const readers = SOURCES.map((s) => ({ id: s.id, read: create(s) }));
 
 // The demo has nobody's limits: these are invented, like its chats.
 function invented(now) {
-  const hour = 3600e3, one = (provider, hours, week) => ({ provider, state: 'ok', ts: now, windows: [{ name: '5 hours', used: hours, resetsAt: STARTED + 2 * hour }, { name: 'Week', used: week, resetsAt: STARTED + 75 * hour }] });
-  return [one('Claude', 34, 52), one('ChatGPT', 12, 41), one('Gemini', 88, 63)];
+  const hour = 3600e3, one = (provider, hours, week, group) => ({ provider, ...(group ? { group } : {}), state: 'ok', ts: now, windows: [{ name: '5 hours', used: hours, resetsAt: STARTED + 2 * hour }, { name: 'Week', used: week, resetsAt: STARTED + 75 * hour }] });
+  return [one('Claude', 34, 52), one('ChatGPT', 12, 41), one('Gemini', 88, 63), one('Gemini', 21, 8, OTHERS)];
 }
 const STARTED = Date.now();
 

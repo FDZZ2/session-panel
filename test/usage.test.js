@@ -22,6 +22,16 @@ test('Antigravity says what is left; the panel shows what was used', () => {
   assert.deepEqual(U.parseAntigravity(JSON.stringify(o)).windows.map((w) => [w.name, w.used]), [['5 hours', 25]]);
   assert.equal(U.parseAntigravity('You are not signed in').state, 'login');
 });
+test('Antigravity: the limit of its Claude and GPT models goes apart, and only if it exists', () => {
+  const now = Date.now(), at = (h) => new Date(now + h * 3600e3).toISOString(), b = (id, left, h) => ({ id, remaining_fraction: left, reset_time: at(h) });
+  const text = (...groups) => JSON.stringify({ command: { data: { groups: groups.map((buckets) => ({ buckets })) } } }), gemini = [b('gemini-weekly', 0.4, 50), b('gemini-5h', 0.9, 2)], others = [b('3p-weekly', 0.94, 60), b('3p-5h', 0.88, 1)];
+  const read = (answer, id) => { const r = U.create({ ...U.SOURCES[2], id }, () => ({ file: 'x', args: [] }), (_c, _s, done) => done(answer, false)); r(now); return r; };
+  const r = read(text(gemini, others), 'g1'), see = (list) => list.map((p) => [p.provider, p.group, p.windows.map((w) => [w.name, w.used, w.group])]);
+  assert.deepEqual(see(r(now)), [['Gemini', undefined, [['5 hours', 10, undefined], ['Week', 60, undefined]]], ['Gemini', 'Claude and GPT', [['5 hours', 12, undefined], ['Week', 6, undefined]]]]);
+  const later = r(now + 90 * 60e3)[1].windows[0];
+  assert.deepEqual([later.used, later.renewed], [null, true]);
+  assert.equal(read(text(gemini), 'g2')(now).length, 1);
+});
 test('Codex, with the shape it publishes', () => {
   const o = { id: 1, result: { rateLimits: { primary: { usedPercent: 30, windowDurationMins: 300, resetsAt: 1893456000 }, secondary: { usedPercent: 5, windowDurationMins: 10080, resetsAt: null } } } };
   const r = U.parseCodex(`${JSON.stringify({ id: 0, result: {} })}\n${JSON.stringify(o)}\n`);
@@ -44,7 +54,7 @@ test('the demo shows invented limits of the three AIs, without asking any progra
   const saved = fs.readFileSync(USAGE, 'utf8');
   process.env.PANEL_USAGE = 'demo';
   const list = U.usage(); delete process.env.PANEL_USAGE;
-  assert.deepEqual(list.map((u) => u.provider), ['Claude', 'ChatGPT', 'Gemini']);
+  assert.deepEqual(list.map((u) => u.provider), ['Claude', 'ChatGPT', 'Gemini', 'Gemini']);
   for (const u of list) for (const w of u.windows) assert.ok(w.used <= 100 && w.resetsAt > Date.now());
   assert.equal(fs.readFileSync(USAGE, 'utf8'), saved);
 });

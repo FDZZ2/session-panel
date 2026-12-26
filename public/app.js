@@ -74,13 +74,14 @@
   const REASONS = { slow: 'Took too long to answer. Trying again soon', cost: 'Stopped checking: it was using your limit' };
   function drawUsage() {
     const stale = (p) => !p.ts || now() - p.ts > STALE_MS;
-    const key = JSON.stringify([usage.map((p) => [p.provider, p.state, p.reason, p.state === 'ok' && stale(p), p.windows]), new Date(now()).toDateString()]);
+    const key = JSON.stringify([usage.map((p) => [p.provider, p.group, p.state, p.reason, p.state === 'ok' && stale(p), p.windows]), new Date(now()).toDateString()]);
     if (key === usageKey) return;
     usageKey = key;
     $('usage').hidden = !usage.length;
     $('usage').replaceChildren(...usage.map((p) => {
-      const box = el('div', 'limits');
-      box.append(el('h2', '', p.provider));
+      const box = el('div', 'limits'), title = el('h2', '', p.provider);
+      if (p.group) title.append(el('span', 'limits-group', p.group)); // the same plan has another limit for these models
+      box.append(title);
       if (p.state !== 'ok') {
         box.append(el('p', 'limits-note', p.state === 'login' ? 'Sign in again to see your limits' : REASONS[p.reason] || 'No data this time. Trying again soon'));
         return box;
@@ -91,7 +92,7 @@
         const m = el('div', `meter${known && pct >= HIGH && !stale(p) ? ' is-high' : ''}`), row = el('div', 'meter-row'), cells = el('div', 'cells');
         row.append(el('span', '', w.name), el('span', 'meter-reset', stale(p) ? 'Old data' : w.resetsAt ? resetText(w.resetsAt) : ''), el('span', 'meter-value', known ? `${pct}%` : w.renewed ? 'renewed' : 'no data'));
         if (known) {
-          for (const [k, v] of [['role', 'progressbar'], ['aria-label', `${p.provider}, ${w.name}, used`], ['aria-valuemin', 0], ['aria-valuemax', 100], ['aria-valuenow', pct]]) cells.setAttribute(k, v);
+          for (const [k, v] of [['role', 'progressbar'], ['aria-label', `${[p.provider, p.group, w.name].filter(Boolean).join(', ')}, used`], ['aria-valuemin', 0], ['aria-valuemax', 100], ['aria-valuenow', pct]]) cells.setAttribute(k, v);
         }
         const on = pct ? Math.max(1, Math.round(pct / 10)) : 0;
         for (let i = 0; i < 10; i++) cells.append(el('i', i < on ? 'on' : ''));

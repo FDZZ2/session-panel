@@ -43,6 +43,7 @@ canvas { display: block; image-rendering: pixelated; }
 .limits h2 { grid-row: 1 / span 2; }
 .limits .meter, .limits-note { grid-column: 2; }
 .limits h2 { font: inherit; }
+.limits-group { display: block; max-width: 64px; font-size: .75rem; line-height: 1.2; color: var(--secondary); }
 .limits-note { max-width: 240px; font-size: .875rem; line-height: 1.25; color: var(--secondary); }
 .meter { min-width: 100px; font-size: .875rem; line-height: 1.2; color: var(--secondary); }
 .meter-row { display: flex; align-items: baseline; gap: 8px; }

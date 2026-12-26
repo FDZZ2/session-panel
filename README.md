@@ -5,7 +5,7 @@ See all your AI coding chats at a glance. Every chat is a small animated charact
 ![Session Panel with invented chats: two need the person, the others work in their rooms](docs/panel.png)
 
 - **Know who needs you.** Chats that ask a question or need a permission step to the front of the office.
-- **Your limits in sight.** The 5-hour and weekly limits of every AI you use, together at the top. They turn red from 80 %.
+- **Your limits in sight.** The 5-hour and weekly limits of every AI you use, together at the top, also the separate one for Claude and GPT in the plan of Antigravity. They turn red from 80 %.
 - **Three AIs, three characters.** Quill the owl is Claude, Echo is ChatGPT and Dew is Google Antigravity.
 - **A character for each project.** Your main AI gets a different color, hat, tool and room in every project, for good.
 - **A BOSS that you choose.** Tell one chat it is the BOSS and you can write to it from the panel.
