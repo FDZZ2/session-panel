@@ -32,6 +32,22 @@ test('Antigravity: the limit of its Claude and GPT models goes apart, and only i
   assert.deepEqual([later.used, later.renewed], [null, true]);
   assert.equal(read(text(gemini), 'g2')(now).length, 1);
 });
+test('Antigravity: a spent limit shows as spent, whichever way it is told', () => {
+  const at = (h) => new Date(Date.now() + h * 3600e3).toISOString(), week = at(50), see = (...buckets) => {
+    const r = U.parseAntigravity(JSON.stringify({ command: { data: { groups: [{ buckets }] } } }));
+    return (r.windows || []).map((w) => [w.name, w.group, w.used, w.resetsAt]);
+  };
+  const O = 'Claude and GPT', soon = at(2);
+  assert.deepEqual(see({ id: '3p-weekly', remaining_fraction: 0.7, reset_time: week }, { id: '3p-5h', remaining_fraction: 0, reset_time: soon }), [['5 hours', O, 100, Date.parse(soon)], ['Week', O, 30, Date.parse(week)]]);
+  assert.deepEqual(see({ id: '3p-weekly', remaining_fraction: 0.7, reset_time: week }, { id: '3p-5h', reset_time: soon })[0], ['5 hours', O, 100, Date.parse(soon)], 'without the number');
+  // The week is over: the 5 hours keep an old number and are disabled. The other group does not change.
+  assert.deepEqual(see({ id: '3p-weekly', remaining_fraction: 0, reset_time: week }, { id: '3p-5h', remaining_fraction: 0.99, disabled: true }, { id: 'gemini-5h', remaining_fraction: 0.5, reset_time: soon }),
+    [['5 hours', undefined, 50, Date.parse(soon)], ['5 hours', O, 100, Date.parse(week)], ['Week', O, 100, Date.parse(week)]]);
+  assert.deepEqual(see({ id: '3p-weekly', reset_time: week }, { id: '3p-5h', disabled: true })[0], ['5 hours', O, 100, Date.parse(week)]);
+  // Nothing says why: no number is invented.
+  assert.deepEqual(see({ id: '3p-weekly', remaining_fraction: 0.7, reset_time: week }, { id: '3p-5h', remaining_fraction: 0.99, disabled: true }), [['Week', O, 30, Date.parse(week)]]);
+  for (const b of [{}, { remaining_fraction: null, reset_time: soon }, { reset_time: at(-1) }, { remaining_amount: '5', reset_time: soon }]) assert.deepEqual(see({ id: '3p-5h', ...b }), []);
+});
 test('Codex, with the shape it publishes', () => {
   const o = { id: 1, result: { rateLimits: { primary: { usedPercent: 30, windowDurationMins: 300, resetsAt: 1893456000 }, secondary: { usedPercent: 5, windowDurationMins: 10080, resetsAt: null } } } };
   const r = U.parseCodex(`${JSON.stringify({ id: 0, result: {} })}\n${JSON.stringify(o)}\n`);
@@ -47,6 +63,32 @@ test('it asks at most every 10 minutes, and stops for good if asking costs', () 
   answer = claude(LIMITS, { total_cost_usd: 1 });
   read(now + 11 * 60e3); read(now + 60 * 60e3); assert.equal(calls, 2);
   assert.deepEqual(U.create(U.SOURCES[0], () => null)(now), [], 'no program, no bar');
+});
+test('with news of its chats it asks after a minute, not after 10, and until the last use is counted', () => {
+  let calls = 0, used = 0;
+  const now = Date.now(), read = U.create({ ...U.SOURCES[0], id: 'active', active: () => used }, () => ({ file: 'x', args: [] }), (_c, _s, done) => { calls++; done(claude(LIMITS), false); });
+  const look = (from, to) => { for (let t = from; t <= to; t += 5) read(now + t * 1000); return calls; }; // the page, open all the time
+  assert.equal(look(0, 300), 1, 'nobody uses it: it waits');
+  used = now + 200e3;
+  assert.equal(look(305, 305), 2);
+});
+test('coming back to the panel asks again, but not more than once a minute', () => {
+  const make = (id, extra) => { const o = { calls: 0 }; o.read = U.create({ ...U.SOURCES[0], id, ...extra }, () => ({ file: 'x', args: [] }), (_c, _s, done) => { o.calls++; done(claude(LIMITS), false); }); return o; };
+  const now = Date.now(), a = make('back', { active: () => 0 }), b = make('slow', {});
+  for (const x of [a, b]) for (const s of [0, 5, 40]) x.read(now + s * 1000);
+  assert.deepEqual([a.calls, b.calls], [1, 1], 'the answer is still new');
+  for (const x of [a, b]) x.read(now + 65e3);
+  assert.deepEqual([a.calls, b.calls], [2, 1], 'the other AIs keep their 10 minutes');
+});
+test('the last activity comes from the folders of the chats, and the check itself does not count', () => {
+  const { SESSIONS } = require('../src/paths.js'), dir = (id, folder, s) => {
+    const d = path.join(SESSIONS, 'antigravity', id); fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(path.join(d, 'origin.json'), JSON.stringify({ ts: 1, folder })); fs.utimesSync(d, s, s);
+  };
+  assert.equal(U.lastActivity('antigravity'), 0);
+  dir('chat-one', '/work/recipes', 1000); dir('chat-two', '/work/garden', 2000); dir('the-check', U.FOLDER, 3000);
+  assert.equal(U.lastActivity('antigravity'), 2000e3);
+  fs.rmSync(SESSIONS, { recursive: true, force: true });
 });
 test('nothing is asked for an AI that the person did not connect', () => assert.deepEqual(U.usage(), []));
 test('the demo shows invented limits of the three AIs, without asking any program', () => {

@@ -70,7 +70,9 @@ Claude Code sends the title. Codex does not, so the panel asks for the title of 
 
 ## Usage limits
 
-At most every 10 minutes, and only while you look at the panel, it asks the AIs you connected: `claude -p "/usage"`, `agy usage`, and the `account/rateLimits/read` request of `codex app-server`. If an answer ever costs tokens, the panel stops asking until it is restarted. To turn this off, put `"usage": false` in `data/config.json`.
+At most every 10 minutes, and only while you look at the panel, it asks the AIs you connected: `claude -p "/usage"`, `agy usage`, and the `account/rateLimits/read` request of `codex app-server`. Antigravity is asked sooner, after 1 minute, when its chats have done something since the last answer (its hooks say so) and when you come back to the panel, so a limit that runs out shows soon. If an answer ever costs tokens, the panel stops asking until it is restarted. To turn this off, put `"usage": false` in `data/config.json`.
+
+When the week of a group of Antigravity runs out, its answer marks the 5 hours of that group as disabled and leaves an old number there. The panel shows them as spent until the week returns.
 
 ## Another AI
 

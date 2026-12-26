@@ -7,12 +7,15 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
-const { USAGE } = require('./paths.js');
-const { readJson, writeJson } = require('./files.js');
+const { USAGE, SESSIONS } = require('./paths.js');
+const { readJson, writeJson, list } = require('./files.js');
 const { find } = require('./programs.js');
 const { load } = require('./config.js');
 
 const EVERY = 10 * 60e3, RETRY = [60e3, 2 * 60e3, 5 * 60e3];
+const SOON = 60e3;   // a source with `active` waits only this long when its chats moved, or when the person comes back to look
+const SETTLE = 30e3; // a reading this close to the last activity may miss it: one more is needed
+const AWAY = 15e3;   // the page asks every few seconds; a longer silence means that nobody was looking
 const FOLDER = path.join(os.tmpdir(), 'session-panel-usage'); // empty; a chat opened here is not shown
 const BASIC = ['5 hours', 'Week'];
 
@@ -36,16 +39,31 @@ function toResult(windows, cost = false) {
 
 // `agy usage` says what is left; the panel shows what was used, like the others. Its plan has a
 // separate limit for the Claude and GPT models that come with it: those windows carry a group.
+// Two things change in its answer when a limit runs out:
+//   - A spent limit can come without any `remaining_…`. With the time when it returns, that means nothing is left.
+//   - When the week is spent, the 5 hours of that group come as `disabled`, with an old number that looks almost free.
+//     They cannot be used until the week returns, so they show as spent until then.
 const OTHERS = 'Claude and GPT';
+const ANTIGRAVITY = [['gemini-5h', '5 hours', 'gemini-weekly'], ['gemini-weekly', 'Week'], ['3p-5h', '5 hours', '3p-weekly', OTHERS], ['3p-weekly', 'Week', null, OTHERS]];
+function antigravityWindow(bucket) {
+  if (!bucket || bucket.disabled) return null;
+  const resetsAt = Date.parse(bucket.reset_time) || null, silent = !Object.keys(bucket).some((k) => k.startsWith('remaining'));
+  const left = silent && resetsAt > Date.now() ? 0 : bucket.remaining_fraction;
+  return typeof left === 'number' && left >= 0 && left <= 1 ? { used: Math.round((1 - left) * 1000) / 10, resetsAt } : null;
+}
 function parseAntigravity(text) {
   let o = null;
   try { o = JSON.parse(text); } catch { /* no data */ }
   const login = (s) => /not (signed|logged) in|agy login/i.test(String(s));
   if (!o) return { state: login(text) ? 'login' : 'none', cost: false };
-  const cost = !!(o.usage && o.usage.total_tokens > 0), names = { 'gemini-5h': ['5 hours'], 'gemini-weekly': ['Week'], '3p-5h': ['5 hours', OTHERS], '3p-weekly': ['Week', OTHERS] };
+  const cost = !!(o.usage && o.usage.total_tokens > 0);
   const buckets = ((o.command && o.command.data && o.command.data.groups) || []).flatMap((g) => g.buckets || []);
-  const r = toResult(Object.keys(names).map((id) => buckets.find((b) => b.id === id)).filter((b) => b && b.remaining_fraction >= 0 && b.remaining_fraction <= 1)
-    .map((b) => ({ name: names[b.id][0], ...(names[b.id][1] ? { group: names[b.id][1] } : {}), used: Math.round((1 - b.remaining_fraction) * 1000) / 10, resetsAt: Date.parse(b.reset_time) || null })), cost);
+  const bucket = (id) => buckets.find((b) => b && b.id === id);
+  const r = toResult(ANTIGRAVITY.map(([id, name, weekId, group]) => {
+    const b = bucket(id), week = b && b.disabled && weekId ? antigravityWindow(bucket(weekId)) : null;
+    const w = week && week.used >= 99.5 ? { used: 100, resetsAt: week.resetsAt } : antigravityWindow(b);
+    return w && { name, ...(group ? { group } : {}), ...w };
+  }).filter(Boolean), cost);
   return r.state === 'none' && login(`${o.response} ${o.error}`) ? { state: 'login', cost } : r;
 }
 
@@ -76,7 +94,7 @@ const SOURCES = [
     // Started without a shell: a shell could turn "/usage" into a path, and that would be a normal question that does cost.
     args: ['-p', '/usage', '--output-format', 'stream-json', '--verbose', '--settings', '{"disableAllHooks":true}', '--setting-sources', '', '--no-session-persistence', '--strict-mcp-config', '--tools', ''] },
   { id: 'codex', provider: 'ChatGPT', program: 'codex', basic: [], read: parseCodex, args: ['app-server'], input: CODEX_HELLO, until: /^\{.*"id"\s*:\s*1[,}]/m },
-  { id: 'antigravity', provider: 'Gemini', program: 'agy', basic: BASIC, read: parseAntigravity, args: ['usage', '--output-format', 'json'] },
+  { id: 'antigravity', provider: 'Gemini', program: 'agy', basic: BASIC, read: parseAntigravity, args: ['usage', '--output-format', 'json'], active: () => lastActivity('antigravity') },
 ];
 
 function run(cmd, source, done) {
@@ -103,10 +121,21 @@ function visible(windows, basic, now) {
   return [...first, ...v.filter((w) => !first.includes(w))];
 }
 
+// When a chat of this AI last did something: each event of the hooks touches the folder of its chat.
+function lastActivity(id) {
+  let last = 0;
+  for (const d of list(path.join(SESSIONS, id))) {
+    const dir = path.join(SESSIONS, id, d);
+    let ts = 0; try { ts = fs.statSync(dir).mtimeMs; } catch { continue; }
+    if (ts > last && path.basename(String((readJson(path.join(dir, 'origin.json')) || {}).folder)) !== path.basename(FOLDER)) last = ts;
+  }
+  return last;
+}
+
 function create(source, locate = find, start = run) {
-  let data = null, tried = 0, running = false, stopped = false, failures = 0, loaded = false;
+  let data = null, tried = 0, running = false, stopped = false, failures = 0, loaded = false, visited = 0, back = false;
   function ask(cmd) {
-    running = true; tried = Date.now();
+    running = true; tried = Date.now(); back = false;
     const finish = (text, slow) => {
       running = false;
       const r = source.read(text);
@@ -121,7 +150,10 @@ function create(source, locate = find, start = run) {
     try { start(cmd, source, finish); } catch { finish('', false); }
   }
   // Called on each visit: it asks only while someone looks at the panel, and at most every 10 minutes.
+  // With `active`, every minute while its chats are being used, and also when the person comes back to the panel.
   return (now) => {
+    if (now - visited > AWAY) back = true;
+    visited = now;
     const cmd = locate(source.program);
     if (!cmd) return [];
     if (!loaded) {
@@ -129,7 +161,7 @@ function create(source, locate = find, start = run) {
       const d = (readJson(USAGE) || {})[source.id];
       if (d && d.state === 'ok' && d.ts <= now && Array.isArray(d.windows)) { data = d; tried = d.ts; }
     }
-    if (!running && !stopped && now - tried > (RETRY[failures - 1] || EVERY)) ask(cmd);
+    if (!running && !stopped && now - tried > (RETRY[failures - 1] || (source.active && now - tried > SOON && (back || source.active() + SETTLE > tried) ? SOON : EVERY))) ask(cmd);
     if (!data) return [];
     if (!data.windows) return [{ provider: source.provider, ...data }];
     const groups = [...new Set(data.windows.map((w) => w.group).filter(Boolean))];
@@ -153,4 +185,4 @@ function usage(now = Date.now()) {
   if (process.env.PANEL_USAGE === '0' || on === false || !Array.isArray(connected)) return [];
   return readers.filter((r) => connected.includes(r.id)).flatMap((r) => r.read(now));
 }
-module.exports = { usage, parseClaude, parseAntigravity, parseCodex, create, visible, run, CODEX_START, FOLDER, SOURCES };
+module.exports = { usage, parseClaude, parseAntigravity, parseCodex, create, visible, run, lastActivity, CODEX_START, FOLDER, SOURCES };
