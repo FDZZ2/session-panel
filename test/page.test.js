@@ -162,7 +162,27 @@ test('the app keeps no data for later', () => {
   const sw = read('sw.js');
   assert.ok(!/cache\.put|c\.put/.test(sw));
   assert.ok(!/'\/'|index|\/api\//.test(sw.match(/const CACHE[^;]+;/)[0]));
-  for (const i of JSON.parse(read('app.webmanifest')).icons) assert.ok(fs.existsSync(path.join(PUBLIC, i.src)));
+  for (const f of ['app.webmanifest', 'app-paper.webmanifest']) for (const i of JSON.parse(read(f)).icons) assert.ok(fs.existsSync(path.join(PUBLIC, i.src)));
+});
+test('the icon follows the style, also in the page that says the panel is off', () => {
+  const start = (kept) => {
+    const links = Object.fromEntries([...read('index.html').matchAll(/<link rel="([^"]+)" href="([^"]+)"/g)].filter((m) => m[1] !== 'stylesheet').map((m) => [m[1], m[2]])), saved = { 'panel-style': kept };
+    const document = { documentElement: { dataset: {} }, head: { append() {} }, createElement: () => ({}), querySelectorAll: () => [],
+      querySelector: (q) => { const rel = /rel="([^"]+)"/.exec(q)[1]; return { getAttribute: () => links[rel], setAttribute: (_k, v) => { links[rel] = v; } }; } };
+    const box = vm.createContext({ document, localStorage: { getItem: (k) => saved[k] || null, setItem: (k, v) => { saved[k] = v; } } });
+    vm.runInContext(read('skin.js'), box);
+    return { links, saved, skin: vm.runInContext('Skin', box), off: () => { const seen = { dataset: { style: 'paper' }, icon: '/icon-paper.svg' }; vm.runInNewContext(read('offline.js'), { localStorage: { getItem: (k) => saved[k] || null }, document: { documentElement: seen, querySelector: () => ({ setAttribute: (_k, v) => { seen.icon = v; } }) } }); return [seen.dataset.style, seen.icon]; } };
+  };
+  const PAPER = { icon: 'icon-paper.svg', 'apple-touch-icon': 'icon-paper-180.png', manifest: 'app-paper.webmanifest' }, PIXEL = { icon: 'icon.svg', 'apple-touch-icon': 'icon-180.png', manifest: 'app.webmanifest' };
+  const p = start();
+  assert.deepEqual(p.links, PAPER); assert.deepEqual(p.off(), ['paper', '/icon-paper.svg']);
+  p.skin.set('pixel'); assert.deepEqual(p.links, PIXEL); assert.deepEqual(p.off(), ['pixel', '/icon.svg']);
+  p.skin.set('paper'); assert.deepEqual(p.links, PAPER);
+  assert.deepEqual(start('pixel').links, PIXEL);
+  const [a, b] = ['app.webmanifest', 'app-paper.webmanifest'].map((f) => JSON.parse(read(f)));
+  assert.equal(a.id, b.id, 'it is the same app'); assert.equal(a.icons.length, b.icons.length);
+  for (const m of [a, b]) for (const i of m.icons.filter((x) => x.type === 'image/png')) assert.equal(`${fs.readFileSync(path.join(PUBLIC, i.src)).readUInt32BE(16)}x${fs.readFileSync(path.join(PUBLIC, i.src)).readUInt32BE(20)}`, i.sizes, i.src);
+  for (const [, f] of read('sw.js').matchAll(/'\/([\w.-]+\.\w+)'/g)) assert.ok(fs.existsSync(path.join(PUBLIC, f)), f);
 });
 
 const block = (w, h, c = 'a') => Array(h).fill(c.repeat(w)), hex = { a: '#ffffff', b: '#c03030' };

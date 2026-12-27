@@ -31,7 +31,7 @@ If the panel is off, the hooks still save the state. If a hook fails, the chat g
 | `src/setup/pending.js` | What is left to do in an AI after an update |
 | `public/` | The page, the drawings and the app files |
 | `public/skin.js`, `public/settings.js` | Which style the page has, and where it is chosen |
-| `public/ink.js`, `public/trace.js`, `public/cast.js`, `public/paper-office.js`, `public/paper-game.js`, `public/paper.css` | The paper style |
+| `public/ink.js`, `public/trace.js`, `public/cast.js`, `public/paper-office.js`, `public/paper-game.js`, `public/paper.css`, `public/icon-paper*` | The paper style |
 | `tools/make-paper.js` | Makes the small `paper-*.svg` drawings |
 | `data/` | Your data. Never shared, ignored by Git |
 
@@ -58,7 +58,7 @@ When a new project has no design, the BOSS is told in its own chat, once for eac
 
 ## The two styles
 
-The page has a paper style, drawn by hand, and a pixel style, like an old video game. The person chooses in **Settings**; the choice stays in that browser (`localStorage`, `panel-style`), and without one it is paper. `public/skin.js` puts it in `data-style` of the page before anything is drawn.
+The page has a paper style, drawn by hand, and a pixel style, like an old video game. The person chooses in **Settings**; the choice stays in that browser (`localStorage`, `panel-style`), and without one it is paper. `public/skin.js` puts it in `data-style` of the page before anything is drawn. The icon of the tab and the page that says the panel is off follow it; the icon on the desktop does not.
 
 - Both use the same page, the same data and the same places in the office (`Office.plan`). `Characters.paint` draws a character in the style of the moment.
 - In the paper style every line is drawn three times by a slightly shaky hand (`Ink.hand`), and the three take turns. The colors for a dark screen are in `ink.js` and `paper.css`.

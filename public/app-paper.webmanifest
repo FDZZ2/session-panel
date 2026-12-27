@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "Session Panel",
+  "short_name": "Panel",
+  "description": "See your AI coding chats as animated characters.",
+  "lang": "en",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "icon-paper.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "icon-paper-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-paper-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-paper-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

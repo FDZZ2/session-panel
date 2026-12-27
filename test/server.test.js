@@ -120,7 +120,7 @@ test('files: only the ones in public, with a strict policy', async () => {
   assert.ok(!/unsafe|\bdata:/.test(r.headers['content-security-policy']));
   assert.equal(r.headers['access-control-allow-origin'], undefined);
   for (const p of ['/../package.json', '/..%2fpackage.json', '/data/config.json', '/.env', '/server.js', '/public/index.html', '//x']) assert.equal((await ask(p)).code, 404, p);
-  for (const [f, type] of [['app.webmanifest', 'application/manifest+json'], ['sw.js', 'text/javascript'], ['icon-512.png', 'image/png'], ['icon.svg', 'image/svg+xml']]) {
+  for (const [f, type] of [['app.webmanifest', 'application/manifest+json'], ['app-paper.webmanifest', 'application/manifest+json'], ['sw.js', 'text/javascript'], ['icon-512.png', 'image/png'], ['icon.svg', 'image/svg+xml']]) {
     const x = await ask(`/${f}`); assert.equal(x.code, 200, f); assert.ok(x.headers['content-type'].startsWith(type));
   }
 });
