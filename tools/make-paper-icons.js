@@ -1,5 +1,6 @@
 'use strict';
-// Draws the app icon of the paper style: the same robot as in make-icons.js, with a pen. Writes icon-paper.svg and its
+// Draws the app icon of the paper style: the same robot as in make-icons.js, with a pen, and only
+// eyes in its face, so that it is none of the AIs. Writes icon-paper.svg and its
 // PNG files, without any other program. Run: node tools/make-paper-icons.js
 const fs = require('fs');
 const path = require('path');
@@ -17,15 +18,13 @@ const FACE = 'M32 53C32 45 35 41 43 41C57 39 71 39 85 41C93 41 96 45 96 53C97 59
 const BODY = 'M32 87C52 90 76 90 96 87C100 95 101 104 98 112C82 116 46 116 30 112C27 104 28 95 32 87Z';
 const SHIRT = 'M54 89L74 89L72 104L56 104Z';
 const FEET = ['M37 113L56 114L55 121L36 121Z', 'M72 114L91 113L92 121L73 121Z'];
-const NOSE = 'M57 67C61 65 67 65 71 67C70 72 67 75 64 77C61 75 58 72 57 67Z';
 const DRAWING = [
   ...['M43 29L40 16', 'M85 29L88 16'].map((d) => [d, null, 4.4]),
   ...[39, 89].map((x) => put(ring(0, 0, 6.5), x, 12, 1, -1)).map((d) => [d, PAPER, 3.6]),
   ...FEET.map((d) => [d, INK, 3]),
   [BODY, PAPER, 0], [put(BODY, 3, 2), SUIT, 0], [BODY, null, 4.4], [SHIRT, PAPER, 3],
   [HEAD, PAPER, 0], [put(HEAD, 3, 2), GREY, 0], [HEAD, null, 4.4], [FACE, PAPER, 3],
-  [ring(48, 57, 6, 7.5), INK, 0], [ring(80, 57, 6, 7.5), INK, 0], [ring(50.5, 53.5, 2.2), PAPER, 0], [ring(82.5, 53.5, 2.2), PAPER, 0],
-  [NOSE, '#f3b64c', 2.6],
+  [ring(48, 60, 6, 7.5), INK, 0], [ring(80, 60, 6, 7.5), INK, 0], [ring(50.5, 56.5, 2.2), PAPER, 0], [ring(82.5, 56.5, 2.2), PAPER, 0],
 ].map(([d, c, w]) => [put(d, 6.4, 7, 0.9), c, w]); // with some wall around
 const lines = (d, i) => [0, 1].map((n) => hand(d, 11 + i * 131 + n * 977, 0.7)); // twice, as a pen does
 const SHEET = 'M26 0L102 0C116.4 0 128 11.6 128 26L128 102C128 116.4 116.4 128 102 128L26 128C11.6 128 0 116.4 0 102L0 26C0 11.6 11.6 0 26 0Z';
