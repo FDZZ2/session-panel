@@ -77,7 +77,7 @@ When the week runs out, the 5 hours cannot be used either, so the panel shows th
 
 ## Updates
 
-At most every 30 minutes, and only while you look at the panel, it asks the official repository on GitHub, with `git fetch`, if `main` has something newer. Nothing about you or your chats is sent, and your files do not change. If there is a new version, the page says so.
+At most every 30 minutes, and only while you look at the panel, it asks the official repository on GitHub, with `git fetch`, if `main` has something newer. Nothing about you or your chats is sent, and your files do not change. If there is a new version, the page says so. The first time you look after the panel starts, it always asks: to know right away, use `stop` and `start`.
 
 It is installed only when you press **Update now**, or with `node bin/panel.js update`. The copy moves forward to exactly that version (`git merge --ff-only`) and the panel restarts. If the new one does not start, the copy goes back to the one before and the page says so. The page can only accept the version that the panel itself found: it cannot send an address or a command.
 
