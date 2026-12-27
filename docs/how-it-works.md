@@ -28,6 +28,7 @@ If the panel is off, the hooks still save the state. If a hook fails, the chat g
 | `src/titles.js` | Titles of the Codex chats |
 | `src/server.js`, `src/access.js` | Server and who may use it |
 | `src/setup/` | Installer, start with the computer |
+| `src/setup/pending.js` | What is left to do in an AI after an update |
 | `public/` | The page, the drawings and the app files |
 | `data/` | Your data. Never shared, ignored by Git |
 
@@ -58,7 +59,7 @@ The commands that an AI runs inherit a variable with the id of its chat. If the 
 
 **Got it** ends the wait of a chat that left a question, reached its limit or was stopped by an error. A helper leaves the panel at once; any other chat goes to the free ones. A permission has no such button: it is answered in the chat. Antigravity and Codex report a spent limit as an error, so the panel tells it by its message ("quota reached", "hit your usage limit"), which is not saved. Codex tries most errors again by itself: the panel waits 2 minutes before it believes one, unless the chat closes.
 
-Codex says it with the hook `PostModelRequest`. If you connected Codex before the panel used it, run `install codex` again and trust the new hook in `/hooks`. Until then, those chats look as working for 30 minutes and then rest.
+Codex says it with the hook `PostModelRequest`. If you connected Codex before the panel used it, the panel tells you what to do. Until then, those chats look as working for 30 minutes and then rest.
 
 | Caller | Variable | Documented |
 |---|---|---|
@@ -72,6 +73,12 @@ If a variable is missing, the helper still appears, without the name of its call
 ## Titles of the chats
 
 Claude Code sends the title. Codex does not, so the panel asks for the title of the chats it shows with the `thread/read` request of `codex app-server`, at most every 5 minutes (1 minute for a new chat) and only while you look at the panel. It does not use the model. The answer also includes the start of the first message, which is dropped at once. A chat without a title shows its project or, without one, "Claude chat", "ChatGPT chat" or "Antigravity chat". A chat that another AI called from a temporary folder counts as one without a project. Antigravity has no way to ask for the titles alone.
+
+## When an update needs something from you
+
+A new version may need hooks that the one you installed did not have. The panel compares the settings of the AIs you connected with what it needs, and if something is missing it says so at the top, with the command to run (`install`, which shows the change and asks first). It never changes those settings by itself.
+
+Codex also skips each new hook until you trust it in `/hooks`. The panel asks Codex which ones wait, with the `hooks/list` request of `codex app-server`, every 10 minutes while you look at the panel, or every 15 seconds while one waits. If your version of Codex cannot answer, only the first notice appears. Both go away by themselves when it is done.
 
 ## Usage limits
 

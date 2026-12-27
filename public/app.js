@@ -13,7 +13,7 @@
 
   let chats = [], usage = [], data = null, picked = null, offline = false, lastOk = 0, offset = 0;
   let place = null, S = 2, W = 0, H = 0, frame = 2, pollTimer = null, frameTimer = null, seq = 0;
-  let usageKey = '', peopleKey = '', boot = 0, updating = 0, later = '';
+  let usageKey = '', peopleKey = '', boot = 0, updating = 0, later = '', pendingLater = '';
   const cards = new Map(); // chat id -> { node, key, chat, canvas, room, meta }
 
   function el(tag, className, text) {
@@ -124,6 +124,25 @@
       if (!r.ok) updating = 0;
     } catch { updating = 0; }
     poll();
+  }
+
+  /* ---------- Something to do in an AI, after an update ---------- */
+  function drawPending() {
+    const p = data.pending, key = p ? JSON.stringify(p) : '';
+    $('pending').hidden = !p || pendingLater === key;
+    if (!p) return;
+    const names = p.names.length > 1 ? `${p.names.slice(0, -1).join(', ')} and ${p.names.at(-1)}` : p.names[0];
+    setText($('pending-text'), p.command ? `This version of the panel needs one more step for ${names}. Run this in a terminal, read what it adds and accept it:`
+      : 'Codex has something new of the panel waiting for you. Open Codex, write /hooks, and review and trust what is from the panel. Until then the panel misses part of those chats.');
+    setText($('pending-command'), p.command || '');
+    setText($('pending-after'), p.command && p.trust ? 'Then open Codex, write /hooks, and review and trust the new ones.' : '');
+    $('pending-command').hidden = $('pending-copy').hidden = !p.command;
+  }
+  async function copyPending() {
+    let ok = true;
+    try { await navigator.clipboard.writeText(data.pending.command); } catch { ok = false; }
+    setText($('pending-copy'), ok ? 'Copied' : 'Select it and copy it');
+    setTimeout(() => setText($('pending-copy'), 'Copy command'), 3000);
   }
 
   /* ---------- Cards ---------- */
@@ -398,6 +417,7 @@
     Boss.update((data.hooks && data.boss) || null); // without an AI connected there is nobody to choose
     drawUsage();
     drawUpdate();
+    drawPending();
     render();
     if (woke) animate();
   }
@@ -406,6 +426,8 @@
   retry.addEventListener('click', poll);
   $('update-now').addEventListener('click', updateNow);
   $('update-later').addEventListener('click', () => { later = `${data.update.to}${data.update.failed ? ' failed' : ''}`; drawUpdate(); });
+  $('pending-copy').addEventListener('click', copyPending);
+  $('pending-later').addEventListener('click', () => { pendingLater = JSON.stringify(data.pending); drawPending(); });
   document.addEventListener('visibilitychange', () => {
     clearTimeout(pollTimer);
     animate();

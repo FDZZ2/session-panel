@@ -82,4 +82,13 @@ const CHANGES = {
     remove: (s) => { const n = { ...s }; delete n[NAME]; return n; },
   },
 };
-module.exports = { CHANGES, shellCommand, isOurs, NAME };
+
+// The events that this version needs and these settings lack, or have in an older form. Where Node.js and the panel are does
+// not count: only what is asked to each AI.
+const plain = (o) => (Array.isArray(o) ? o.map(plain) : o && typeof o === 'object' ? Object.fromEntries(Object.keys(o).filter((k) => k !== 'command' && k !== 'args').sort().map((k) => [k, plain(o[k])])) : o);
+function lacks(id, settings) {
+  const need = CHANGES[id].add({}), key = id === 'antigravity' ? NAME : 'hooks', have = (settings && settings[key]) || {};
+  const ours = (event) => (Array.isArray(have[event]) ? have[event] : []).map((g) => (g && Array.isArray(g.hooks) ? { ...g, hooks: g.hooks.filter(isOurs) } : g)).map((g) => JSON.stringify(plain(g)));
+  return Object.keys(need[key]).filter((event) => { const there = ours(event); return !need[key][event].every((g) => there.includes(JSON.stringify(plain(g)))); });
+}
+module.exports = { CHANGES, shellCommand, isOurs, lacks, NAME };

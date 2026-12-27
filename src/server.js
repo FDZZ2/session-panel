@@ -17,6 +17,7 @@ const update = require('./update.js').create();
 
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.woff': 'font/woff' };
 const BINARY = new Set(['image/png', 'font/woff']);
+const pending = require('./setup/pending.js').create();
 const BOOT = Date.now(); // it changes when the panel restarts, so an open page loads its new files
 const HEADERS = {
   'Content-Security-Policy': "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
@@ -29,7 +30,7 @@ function overview() {
   const s = sessions(), info = bossInfo(s), ids = new Set([...(load().connected || []), ...connected().map((a) => a.id)]);
   noteDesigns(s);
   return {
-    app: 'session-panel', now: Date.now(), boot: BOOT, update: update.news(), hooks: ids.size > 0, tools: [...ids].map(get).filter((a) => a && a.home).map((a) => a.product), usage: usage(),
+    app: 'session-panel', now: Date.now(), boot: BOOT, update: update.news(), pending: pending(), hooks: ids.size > 0, tools: [...ids].map(get).filter((a) => a && a.home).map((a) => a.product), usage: usage(),
     sessions: s.cards.map(({ _key, ...c }) => c),
     boss: info ? { set: true, ...info, lastReply: boss.lastReply() } : { set: false, invite: INVITE },
   };

@@ -41,7 +41,7 @@ The panel shows the helper by itself when its hooks are connected. The panel nev
 
 - No dependencies and no build step. Node 20 or newer; Windows, macOS and Linux.
 - The server listens on `127.0.0.1` only. Keep the Host and Origin checks and the strict Content-Security-Policy: no inline scripts or styles, no `innerHTML`.
-- The panel updates only from the official repository and only when the person asks for it (`src/update.js`). Every push to `main` is offered to everybody who has the panel, so push only what passes the tests. If a change needs new hooks, `install` has to be run again: say so.
+- The panel updates only from the official repository and only when the person asks for it (`src/update.js`). Every push to `main` is offered to everybody who has the panel, so push only what passes the tests. If a change needs new hooks, the panel tells each person to run `install` again (`src/setup/pending.js`): avoid it when you can.
 - A hook always exits with 0, quickly, and never decides anything about a permission.
 - Never save prompts, answers, commands or file contents. Never read credentials.
 - Settings of the person change only through `src/setup/install.js`: preview, yes, backup.
