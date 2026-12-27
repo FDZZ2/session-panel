@@ -5,6 +5,7 @@ const MIN = 60e3, HOUR = 60 * MIN;
 const NO_SIGNAL = 30 * MIN;  // "working" without any news for longer than this is no longer believed
 const RESTS = 2 * HOUR;      // finished longer ago than this: resting
 const DEMOTE = 30 * MIN;     // an unanswered closing question loses the main spot
+const RETRY = 2 * MIN;      // an error that the AI may try again by itself is believed after this long
 const HELPER = 30 * MIN;     // a chat that another AI called leaves this long after it became free
 const STALE = 12 * HOUR;     // not known to be open, and still waiting after this long: it rests with the others
 const HIDE = 7 * 24 * HOUR;  // closed or silent for longer than this: not shown (its data is deleted too, sessions.js)
@@ -14,6 +15,8 @@ const SILENT = 'No news for a while';
 const ts = (e) => (e ? e.ts : 0);
 
 function fromEvents(ev, now) {
+  if (ev.error && ts(ev.recovered) >= ev.error.ts) ev = { ...ev, error: undefined };
+  else if (ev.error && ev.error.retries && now - ev.error.ts < RETRY && ts(ev.exit) < ev.error.ts) ev = { ...ev, error: undefined, batch: { ts: Math.max(ev.error.ts, ts(ev.batch)) } };
   const active = Math.max(ts(ev.turn), ts(ev.step), ts(ev.batch), ts(ev.plan), ts(ev.wrapup));
   const ends = [ev.end, ev.error, ev.interrupted, ev.exit].filter(Boolean).sort((a, b) => b.ts - a.ts);
   const lastEnd = ends[0], endTs = ts(lastEnd);
@@ -38,8 +41,8 @@ function fromEvents(ev, now) {
       if (now - t < NO_SIGNAL) return { state: 'working', step: 'Background work still running', ts: t, helpers: true };
     }
     if (ev.error && ev.error.ts >= active && ev.error.ts >= ts(end)) {
-      if (ev.error.limit && ts(ev.seen) >= ev.error.ts) return { state: 'idle', step: 'Stopped at the usage limit', ts: ev.error.ts };
-      return { state: 'waiting', ...(ev.error.limit ? { limit: true } : {}), step: ev.error.limit ? 'Reached the usage limit' : 'Stopped by an error', ts: ev.error.ts };
+      if (ts(ev.seen) >= ev.error.ts) return { state: 'idle', step: ev.error.limit ? 'Stopped at the usage limit' : 'Stopped by an error', ts: ev.error.ts, dismissed: true };
+      return { state: 'waiting', ...(ev.error.limit ? { limit: true } : { error: true }), step: ev.error.limit ? 'Reached the usage limit' : 'Stopped by an error', ts: ev.error.ts };
     }
     if (end) {
       const question = end.question || (ev.wrapup && ev.wrapup.question && ev.wrapup.ts >= ts(ev.turn));
@@ -100,6 +103,8 @@ function compute(ev, record, open, now) {
   const out = { state: r.state, step: r.step, ts: r.ts, plan: null }, plan = planOf(ev);
   if (r.question) { out.question = true; if (now - r.ts > DEMOTE) out.demoted = true; }
   if (r.limit) out.limit = true;
+  if (r.error) out.error = true;
+  if (r.dismissed) out.dismissed = true; // the person pressed "Got it" on what stopped it
   if (r.basic) out.basic = true; // no recent events: it only knows since when it works
   if (plan && r.state !== 'idle') {
     out.plan = { done: plan.done, total: plan.total };

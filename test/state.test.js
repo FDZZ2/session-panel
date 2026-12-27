@@ -26,6 +26,26 @@ test('an answered question stops waiting', () => {
   assert.equal(state({ turn: at(20), end, seen: { ts: end.ts } }), 'done');
   assert.equal(state({ turn: at(3), end }), 'working');
 });
+test('"Got it" also ends the wait of an error or a limit, until something new happens', () => {
+  const see = (ev) => { const r = compute(ev, null, null, NOW); return [r.state, r.step, !!r.error, !!r.limit]; };
+  for (const [limit, step, after] of [[false, 'Stopped by an error', 'Stopped by an error'], [true, 'Reached the usage limit', 'Stopped at the usage limit']]) {
+    const error = at(9, { limit });
+    assert.deepEqual(see({ turn: at(20), error }), ['waiting', step, !limit, limit]);
+    assert.deepEqual(see({ turn: at(20), error, seen: { ts: error.ts } }), ['idle', after, false, false]);
+    assert.deepEqual(see({ turn: at(20), error, seen: { ts: error.ts - 1 } })[0], 'waiting', 'it was for an earlier one');
+    assert.equal(state({ turn: at(3), error, seen: { ts: error.ts } }), 'working');
+  }
+});
+test('an error that the AI tries again by itself only counts if nothing better follows', () => {
+  const error = (s) => at(s, { limit: false, retries: true }), step = (ev) => { const r = compute(ev, null, null, NOW); return [r.state, r.step]; };
+  assert.equal(state({ turn: at(200), error: error(9) }), 'working');
+  assert.deepEqual(step({ turn: at(200), error: error(125) }), ['waiting', 'Stopped by an error']);
+  assert.deepEqual(step({ turn: at(200), error: error(9), exit: at(8) }), ['waiting', 'Stopped by an error'], 'the program closed: it will not try again');
+  assert.equal(state({ turn: at(300), error: error(200), recovered: at(190) }), 'working');
+  assert.equal(state({ turn: at(300), error: error(200), recovered: at(190), end: at(189) }), 'done');
+  assert.equal(state({ turn: at(300), end: at(190), recovered: at(189.9) }), 'done', 'the notices of the end may arrive in another order');
+  assert.deepEqual(step({ turn: at(9), error: at(1, { limit: true }) }), ['waiting', 'Reached the usage limit'], 'a limit is not tried again');
+});
 test('old news is not believed', () => {
   assert.equal(state({ turn: at(NO_SIGNAL / 1000 + 5) }), 'idle');
   assert.equal(state({ turn: at(RESTS / 1000 + 9), end: at(RESTS / 1000 + 5) }), 'idle');

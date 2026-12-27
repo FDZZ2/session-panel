@@ -188,7 +188,7 @@
       a.setAttribute('aria-label', `Open in Claude: ${c.name}`);
       buttons.append(a);
     }
-    if (c.question || c.limit) buttons.append(seenButton(c));
+    if (c.question || c.limit || c.error) buttons.append(seenButton(c));
     if (buttons.childNodes.length) text.append(buttons);
     const room = el('div', 'card-room'), wall = el('canvas');
     wall.setAttribute('aria-hidden', 'true');
@@ -210,7 +210,7 @@
       cards.set(c.id, rec);
     }
     rec.chat = c;
-    const { model, ts, seed, ...rest } = c, key = JSON.stringify([rest, c.question || c.limit ? ts : 0]);
+    const { model, ts, seed, ...rest } = c, key = JSON.stringify([rest, c.question || c.limit || c.error ? ts : 0]);
     if (key !== rec.key) { rec.key = key; buildCard(rec); }
     rec.node.classList.toggle('picked', picked === c.id);
     setText(rec.meta, metaText(c));

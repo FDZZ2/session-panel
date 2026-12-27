@@ -56,6 +56,10 @@ When a new project has no design, the BOSS is told in its own chat, once for eac
 
 The commands that an AI runs inherit a variable with the id of its chat. If the helper's hook sees the one of a **different** AI, it notes who called it, and the card says so. A helper has nobody in front of it, so when it finishes it never asks for the person's attention. It leaves the panel 30 minutes after it becomes free, and comes back if it works again. The other chats stay until 7 days after their last activity, or until you delete them. One that is not known to be open and still waits after 12 hours stops asking for attention and rests with the free ones.
 
+**Got it** ends the wait of a chat that left a question, reached its limit or was stopped by an error. A helper leaves the panel at once; any other chat goes to the free ones. A permission has no such button: it is answered in the chat. Antigravity and Codex report a spent limit as an error, so the panel tells it by its message ("quota reached", "hit your usage limit"), which is not saved. Codex tries most errors again by itself: the panel waits 2 minutes before it believes one, unless the chat closes.
+
+Codex says it with the hook `PostModelRequest`. If you connected Codex before the panel used it, run `install codex` again and trust the new hook in `/hooks`. Until then, those chats look as working for 30 minutes and then rest.
+
 | Caller | Variable | Documented |
 |---|---|---|
 | Claude Code | `CLAUDE_CODE_SESSION_ID` | Yes |

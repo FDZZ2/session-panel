@@ -54,7 +54,7 @@ test('every AI, starting without a file', (t) => {
   assert.equal(s.run('install', 'claude', 'codex', 'antigravity', 'gemini', '--yes').code, 0);
   const codex = JSON.parse(s.read(s.file.codex)), agy = JSON.parse(s.read(s.file.antigravity)), gemini = JSON.parse(s.read(s.file.gemini));
   assert.match(codex.hooks.Stop[0].hooks[0].command, /event\.js"? codex$/);
-  assert.equal(codex.hooks.SessionEnd[0].hooks[0].async, undefined);
+  assert.equal(codex.hooks.SessionEnd[0].hooks[0].async, undefined); assert.match(codex.hooks.PostModelRequest[0].hooks[0].command, /codex$/); assert.equal(codex.hooks.PostModelRequest[0].hooks[0].async, undefined, 'the last one would be lost');
   assert.match(agy['session-panel'].PreToolUse[0].hooks[0].command, /antigravity$/);
   assert.match(agy['session-panel'].Stop[0].command, /antigravity$/);
   assert.match(gemini.hooks.BeforeTool[0].hooks[0].command, /gemini$/);

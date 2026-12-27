@@ -7,7 +7,7 @@ const http = require('http');
 const os = require('os');
 const path = require('path');
 const { spawn, spawnSync } = require('child_process');
-const { scene, choose, extras, cleanEnv, SECRET } = require('../src/demo.js');
+const { send, scene, choose, extras, cleanEnv, SECRET } = require('../src/demo.js');
 
 const PANEL = path.join(__dirname, '..', 'bin', 'panel.js'), PORT = 20000 + (process.pid % 20000);
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'panel-test-')), data = path.join(dir, 'data'), projects = path.join(dir, 'projects');
@@ -80,6 +80,23 @@ test('"Got it" only dismisses a question', async () => {
   assert.equal((await post('/api/seen', { id: 'zz', ts: 1 })).code, 400);
   assert.equal((await post('/api/seen', { id: q.id, ts: q.ts })).code, 200);
   assert.equal((await cards()).sessions.find((s) => s.id === q.id).state, 'done');
+});
+
+test('"Got it" on a chat that an error or a limit stopped: a helper leaves, another one rests, and both come back if they work', async () => {
+  const agy = (id, e, more = {}) => send(data, 'antigravity', { conversationId: id, rootConversationId: id, cwd: path.join(projects, 'pond-app'), workspacePaths: [path.join(projects, 'pond-app')], modelName: 'gemini-4-neon-high', ...e }, more);
+  const start = { hookEventName: 'PreInvocation', invocationNum: 0 }, stop = (error) => ({ hookEventName: 'Stop', terminationReason: 'ERROR', error }), helper = { CLAUDE_CODE_SESSION_ID: 'demo-atlas' };
+  const before = (await cards()).sessions.map((s) => s.id), of = async () => (await cards()).sessions.filter((s) => !before.includes(s.id));
+  agy('pond-helper', start, helper); agy('pond-helper', stop('Third-party quota reached.'), helper);
+  agy('pond-normal', start); agy('pond-normal', stop(`${SECRET} broke`));
+  const list = await of(), a = list.find((s) => s.caller), b = list.find((s) => !s.caller);
+  assert.deepEqual([a.state, a.step, a.limit, a.error], ['waiting', 'Reached the usage limit', true, undefined]);
+  assert.deepEqual([b.state, b.step, b.limit, b.error], ['waiting', 'Stopped by an error', undefined, true]);
+  for (const c of [a, b]) { assert.equal((await post('/api/seen', { id: c.id, ts: c.ts - 1 })).code, 409); assert.equal((await post('/api/seen', { id: c.id, ts: c.ts })).code, 200); }
+  const left = await of();
+  assert.deepEqual(left.map((s) => [s.id, s.state, s.step, s.error, s.dismissed]), [[b.id, 'idle', 'Stopped by an error', undefined, undefined]]);
+  agy('pond-helper', start, helper); agy('pond-normal', start);
+  assert.deepEqual((await of()).map((s) => s.state), ['working', 'working']);
+  for (const id of ['pond-helper', 'pond-normal']) fs.rmSync(path.join(data, 'sessions', 'antigravity', id), { recursive: true });
 });
 
 test('only this computer and only its own page', async () => {

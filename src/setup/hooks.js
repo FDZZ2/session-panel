@@ -59,7 +59,8 @@ function codexHooks() {
   const handler = (extra) => ({ type: 'command', command: shellCommand('codex'), ...extra });
   return {
     ...events(['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PermissionRequest', 'SubagentStart', 'SubagentStop', 'Stop'], handler({ async: true, timeout: 10 })),
-    ...events(['Interrupt', 'SessionEnd'], handler({ timeout: 3 })),
+    // Not in the background: `codex exec` closes right after a request that failed, and that notice would be lost.
+    ...events(['PostModelRequest', 'Interrupt', 'SessionEnd'], handler({ timeout: 3 })),
   };
 }
 function geminiHooks() { // timeout in milliseconds

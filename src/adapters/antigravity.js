@@ -8,6 +8,10 @@ const os = require('os');
 const path = require('path');
 const { ASK, stepName } = require('./common.js');
 
+// A spent limit ends the chat with ERROR, like any other failure; only the message tells them apart, and it is not saved.
+// Its docs do not list the messages. These are the known ones: "Individual quota reached", "Third-party quota reached",
+// "You have exhausted your quota on this model".
+const LIMIT = /\bquota reached\b|\bexhausted your (?:\w+ )?quota\b/i;
 const home = () => process.env.PANEL_GEMINI_HOME || path.join(os.homedir(), '.gemini');
 const TOOLS = [
   [/^(write_file|edit_file)$/, 'edit'], [/^(read_file|read_resource|list_resources)$/, 'read'], [/^search_web$/, 'web'],
@@ -25,7 +29,7 @@ function read(e) {
     case 'PostToolUse': r = ['batch', {}]; break;
     case 'Stop':
       r = e.terminationReason === 'USER_CANCELED' ? ['interrupted', {}]
-        : e.terminationReason === 'ERROR' ? ['error', { limit: false }]
+        : e.terminationReason === 'ERROR' ? ['error', { limit: LIMIT.test(String(e.error || '')) }]
         : ['end', { question: false, helpers: e.fullyIdle === false ? 1 : 0 }];
       break;
     default: return null;

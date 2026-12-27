@@ -11,6 +11,17 @@ const home = () => process.env.PANEL_CODEX_HOME || process.env.CODEX_HOME || pat
 const SHELL = /^(Bash|exec_command)$/;
 const TOOLS = [[SHELL, 'shell'], [/^apply_patch$/, 'edit'], [/^spawn_agent$/, 'delegate'], [/^view_image$/, 'read'], [/browser|chrome/i, 'browser']];
 
+// When a turn ends by an error there is no Stop: only the last request to the model that failed. Codex tries again by itself
+// after most errors, so one of those is believed only when nothing better follows (state.js). A spent limit is not tried
+// again. Only the message tells it apart ("You’ve hit your usage limit"), and it is not saved.
+const LIMIT = /\bhit your (?:usage limit|spend cap)\b|\bworkspace is out of credits\b/i;
+function request(e) {
+  if (e.agent_id) return ['agent', { agent: e.agent_id }];
+  if (e.status === 'failed' && LIMIT.test(String(e.error || ''))) return ['error', { limit: true }];
+  if (e.kind && e.kind !== 'sampling') return null; // not the answer of the chat
+  return e.status === 'failed' ? ['error', { limit: false, retries: true }] : e.status === 'completed' ? ['recovered', {}] : null;
+}
+
 function event(e) {
   const tool = String(e.tool_name || ''), input = e.tool_input || {};
   switch (e.hook_event_name) {
@@ -25,6 +36,7 @@ function event(e) {
     case 'PermissionRequest': return ['permission', { agent: e.agent_id, step: PERMISSION }];
     case 'SubagentStart': case 'SubagentStop': return ['agent', { agent: e.agent_id }];
     case 'Stop': return ['end', { question: endsWithQuestion(e.last_assistant_message), helpers: 0 }];
+    case 'PostModelRequest': return request(e);
     case 'Interrupt': return ['interrupted', {}];
     case 'SessionEnd': return ['exit', {}];
     default: return null;

@@ -76,7 +76,8 @@ function sessions(now = Date.now(), quiet = false) {
       if (!s || (!record && a.deleted && gone(a, id, ev, now))) continue;
             const title = (record && record.name) || (Object.values(ev).sort((x, y) => y.ts - x.ts).find((e) => e.name) || {}).name;
       const caller = (!isBoss && ev.origin && ev.origin.caller) || null;
-      if (caller) { handed(s); if (leaves(s, now)) continue; }
+      if (caller) { handed(s); if (s.dismissed || leaves(s, now)) continue; }
+      delete s.dismissed;
       // An AI often calls another one from a temporary folder, whose name says nothing to the person.
       const found = projectOf(folder), project = caller && found.root && internal(found.root) ? { root: null, name: '' } : found, name = sanitize(project.name, 40);
       const look = isBoss ? looks.boss(a.character) : a.character === main && project.root && !caller ? looks.project(a.character, project.root) : looks.base(a.character);
@@ -133,19 +134,19 @@ function bossInfo({ bossCard, bossRecord }) {
   const a = get(chief.source), w = bossCard && bossCard.state === 'waiting' ? bossCard : null;
   return {
     look: looks.boss(a.character), ai: a.name, wakes: a.wakes, waits: w ? w.step : null,
-    ...(w && (w.question || w.limit) ? { seen: { id: w.id, ts: w.ts, limit: !!w.limit } } : {}),
+    ...(w && (w.question || w.limit || w.error) ? { seen: { id: w.id, ts: w.ts, limit: !!w.limit } } : {}),
     open: (bossRecord && bossRecord.open) || null,
     live: a.records ? !!bossRecord : !!bossCard && bossCard.step !== 'Session closed',
   };
 }
 
-// "Got it": stores the time of the dismissed question. Only for a chat that is still waiting on exactly that
-// question or usage limit; permissions and other errors cannot be dismissed.
+// "Got it": stores the time of what was dismissed. Only for a chat that is still waiting on exactly that question, usage
+// limit or error; a permission cannot be dismissed. A chat that another AI called leaves the panel then.
 function markSeen(id, ts) {
   if (typeof id !== 'string' || !/^[a-f0-9]{16}$/.test(id) || !Number.isSafeInteger(ts)) return 400;
   const s = sessions().cards.find((x) => x.id === id);
   if (!s) return 404;
-  if (!(s.question || s.limit) || s.ts !== ts) return 409;
+  if (!(s.question || s.limit || s.error) || s.ts !== ts) return 409;
   writeJson(path.join(SESSIONS, s._key.source, s._key.id, 'seen.json'), { ts });
   return 200;
 }
