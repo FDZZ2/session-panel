@@ -285,6 +285,13 @@ const Boss = (() => {
     }
   }
 
+  // The style of the page changed: its two portraits are painted again.
+  function restyle() {
+    buttonLookKey = dialogLookKey = '';
+    syncButtonVisual();
+    syncDialogCharacter();
+  }
+
   function applyModeView() {
     if (!dialog) return;
     const isSetup = mode === 'setup';
@@ -1062,7 +1069,7 @@ const Boss = (() => {
     const row = el('div', 'boss-header-row');
 
     charCanvas = document.createElement('canvas');
-    charCanvas.className = 'boss-character';
+    charCanvas.className = 'boss-character inked';
     charCanvas.width = 40;
     charCanvas.height = 40;
     charCanvas.setAttribute('aria-hidden', 'true');
@@ -1174,6 +1181,7 @@ const Boss = (() => {
     peekEl.hidden = true;
     peekEl.setAttribute('aria-hidden', 'true');
     peekCanvas = document.createElement('canvas');
+    peekCanvas.className = 'inked';
     peekCanvas.width = 40;
     peekCanvas.height = 40;
     peekEl.appendChild(peekCanvas);
@@ -1442,5 +1450,5 @@ const Boss = (() => {
     }
   }
 
-  return { init, update };
+  return { init, update, restyle };
 })();

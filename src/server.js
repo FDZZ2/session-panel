@@ -15,8 +15,8 @@ const { load } = require('./config.js');
 const { get } = require('./adapters/index.js');
 const update = require('./update.js').create();
 
-const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.woff': 'font/woff' };
-const BINARY = new Set(['image/png', 'font/woff']);
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.woff': 'font/woff', '.woff2': 'font/woff2' };
+const BINARY = new Set(['image/png', 'font/woff', 'font/woff2']);
 const pending = require('./setup/pending.js').create();
 const BOOT = Date.now(); // it changes when the panel restarts, so an open page loads its new files
 const HEADERS = {
@@ -56,7 +56,7 @@ function readBody(req, max, done) {
 
 const server = http.createServer((req, res) => {
   const reply = (code, type, body) => {
-    res.writeHead(code, { ...HEADERS, 'Content-Type': BINARY.has(type) ? type : `${type}; charset=utf-8`, ...(type === 'font/woff' ? { 'Cache-Control': 'max-age=604800' } : {}) });
+    res.writeHead(code, { ...HEADERS, 'Content-Type': BINARY.has(type) ? type : `${type}; charset=utf-8`, ...(type.startsWith('font/') ? { 'Cache-Control': 'max-age=604800' } : {}) });
     res.end(req.method === 'HEAD' ? undefined : body);
   };
   const json = (code, o) => reply(code, 'application/json', JSON.stringify(o));

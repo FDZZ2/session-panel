@@ -30,6 +30,9 @@ If the panel is off, the hooks still save the state. If a hook fails, the chat g
 | `src/setup/` | Installer, start with the computer |
 | `src/setup/pending.js` | What is left to do in an AI after an update |
 | `public/` | The page, the drawings and the app files |
+| `public/skin.js`, `public/settings.js` | Which style the page has, and where it is chosen |
+| `public/ink.js`, `public/trace.js`, `public/cast.js`, `public/paper-office.js`, `public/paper.css` | The paper style |
+| `tools/make-paper.js` | Makes the small `paper-*.svg` drawings |
 | `data/` | Your data. Never shared, ignored by Git |
 
 ## What the installer adds
@@ -52,6 +55,15 @@ The main AI is the BOSS's. Without a BOSS it is the only one you connected. Each
 The project of a chat is the folder where it began, and it does not change if the chat visits another one. Only a chat that began without a project can move, once: to the first project it goes to work in. Temporary folders and the internal ones of the AIs do not count. The folder comes from the hooks (`cwd`, and `workspacePaths` in Antigravity) and, in Claude Code, also from its list of open chats.
 
 When a new project has no design, the BOSS is told in its own chat, once for each project, the next time the person writes to it. The hook adds a short note next to that message (`additionalContext`, or `injectSteps` in Antigravity; `src/reminder.js`). It never starts an AI.
+
+## The two styles
+
+The page has a paper style, drawn by hand, and the pixel style it began with. The person chooses in **Settings**; the choice stays in that browser (`localStorage`, `panel-style`), and without one it is paper. `public/skin.js` puts it in `data-style` of the page before anything is drawn.
+
+- Both use the same page, the same data and the same places in the office (`Office.plan`). `Characters.paint` draws a character in the style of the moment.
+- In the paper style every line is drawn three times by a slightly shaky hand (`Ink.hand`), and the three take turns. The colors for a dark screen are in `ink.js` and `paper.css`.
+- Hats and tools are always data made of pixels, also the designed ones. `Trace` follows their edges and turns them into a drawing, so a design made for one style works in the other.
+- The rules of the paper style are all under `[data-style="paper"]`. After changing the pen or `tools/make-paper.js`, run `node tools/make-paper.js`.
 
 ## When one AI calls another
 

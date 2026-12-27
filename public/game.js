@@ -48,6 +48,15 @@ const Game = (() => {
     },
   };
 
+  // The same places with the colors of the paper style. What was only texture has the color of its wall or its floor.
+  const SHEET = { wall: '#ffffff', stripe: '#ffffff', panel: '#ffffff', skirting: '#ffffff', floorLine: '#2b2a28', floorColor: '#ffffff', plank: '#ffffff', shade: '#e6e3dd', edge: '#2b2a28', wood: '#ecd3b4', woodL: '#f4e3cc', woodS: '#ecd3b4',
+    monitor: '#dbe7f6', screen: '#ffffff', glare: '#2b5fa6', pot: '#f8c99a', potS: '#f8c99a', leaf: '#b9dcb4', leafS: '#9fcd9a', metal: '#dbe7f6', metalL: '#eef5fd', metalS: '#8b8780', box: '#ecd3b4', boxS: '#dcbd97', boxL: '#f4e3cc',
+    curtain: '#a9c8f5', curtainS: '#8fb4ea', curtainL: '#c3d9f8', sky: '#dbe7f6', frame: '#ffffff', machine: '#f2a196', machineL: '#f7bdb5', machineS: '#ffffff', brew: '#8a5a3c', cup: '#ffffff', steam: '#f7f6f4', bubble: '#ffffff', bubbleEdge: '#2b2a28',
+    barBack: '#e6e3dd', barOk: '#58b877', barMid: '#f2c14e', barLow: '#d9604c', heart: '#e0705c', heartL: '#f7bdb5', heartEmpty: '#ffffff', good: '#58b877', bad: '#d9604c', paper: '#ffffff' };
+  const SHEET_DARK = { ...SHEET, wall: '#1f1e1d', stripe: '#1f1e1d', panel: '#1f1e1d', skirting: '#1f1e1d', floorLine: '#d9d6cf', floorColor: '#1f1e1d', plank: '#1f1e1d', shade: '#161514', edge: '#d9d6cf', wood: '#4d3d2b', woodL: '#5e4b36', woodS: '#4d3d2b', monitor: '#2b3a4f', screen: '#1f1e1d', glare: '#93b8ec',
+    pot: '#6b4a2b', potS: '#6b4a2b', leaf: '#38553a', leafS: '#2c452e', metal: '#2b3a4f', metalL: '#3a4d68', box: '#4d3d2b', boxS: '#3d3022', boxL: '#5e4b36', curtain: '#31496d', curtainS: '#28405f', curtainL: '#3d5a86', sky: '#2b3a4f', frame: '#1f1e1d', machine: '#6e3d36', machineL: '#85504a',
+    bubble: '#292826', bubbleEdge: '#d9d6cf', barBack: '#45423e', heartEmpty: '#1f1e1d', steam: '#33312f' };
+
   const mqDark = window.matchMedia('(prefers-color-scheme: dark)');
   const mqStill = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -81,10 +90,34 @@ const Game = (() => {
 
   const saveBest = (v) => { try { window.localStorage.setItem(bestKey(), String(v)); } catch {} };
   const el = (tag, cls, txt) => { const n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; };
+  const paper = () => Skin.paper(), fine = () => (paper() ? physScale : 1); // the pen needs all the pixels of the screen
   const drawLook = (look, state, frame, gesture) => { spCtx.clearRect(0, 0, SPRITE, SPRITE); Characters.paint(spCtx, look, state, frame, gesture); };
-  const palette = () => (mqDark.matches ? PAL.dark : PAL.light);
+  const stamp = (ctx, x, y, h = SPRITE) => ctx.drawImage(spCanvas, 0, 0, SPRITE * fine(), h * fine(), x, y, SPRITE, h);
+  const palette = () => (paper() ? (mqDark.matches ? SHEET_DARK : SHEET) : mqDark.matches ? PAL.dark : PAL.light);
+  const outlines = new Map(); // the lines of each size of box
+  function penBox(ctx, b, fill, x, y, w, h) {
+    const key = `${w}x${h}`;
+    if (!outlines.has(key)) outlines.set(key, new Path2D(Ink.hand(Ink.rect(0, 0, w - 1, h - 1), w * 31 + h, 0.6)));
+    ctx.save(); ctx.translate(Math.round(x) + 0.5, Math.round(y) + 0.5);
+    if (fill) { ctx.fillStyle = fill; ctx.fillRect(0, 0, w - 1, h - 1); }
+    ctx.strokeStyle = b; ctx.lineWidth = 0.8; ctx.lineCap = 'round'; ctx.stroke(outlines.get(key));
+    ctx.restore();
+  }
+  // Small signs drawn with the pen, in the box of their pixel version
+  const SIGNS = {
+    coffee: [['paper', 'M12 26L62 26L58 78L18 78Z'], ['beak', 'M14 34L60 34L58 46L16 46Z'], ['ln', 'M12 26L62 26L58 78L18 78ZM62 36C80 34 80 60 60 60'], ['thin', 'M28 16C24 10 32 8 28 2M44 16C40 10 48 8 44 2']],
+    plan: [['wash', 'M8 24L74 24L74 68L8 68Z'], ['ln', 'M8 24L74 24L74 68L8 68Z'], ['pencil', 'M20 56L20 40L34 32L48 40L48 56M58 36L66 36M58 48L66 48']],
+    idea: [['butter', 'M40 12C16 12 14 40 30 52L30 62L52 62L52 52C68 40 64 12 40 12Z'], ['ln', 'M40 12C16 12 14 40 30 52L30 62L52 62L52 52C68 40 64 12 40 12ZM32 72L50 72'], ['pencil', 'M34 34L41 42L48 34']],
+  };
+  const signs = new Map();
+  function penSign(ctx, kind, x, y, size) {
+    if (!signs.has(kind)) signs.set(kind, Ink.make([{ p: SIGNS[kind] }], 9));
+    ctx.save(); ctx.translate(x, y); ctx.scale(size / 82, size / 82);
+    Ink.paint(ctx, signs.get(kind), { colors: Ink.colors(mqDark.matches), still: true });
+    ctx.restore();
+  }
   const px = (ctx, c, x, y, w = 1, h = 1) => { if (w > 0 && h > 0) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); } };
-  const box = (ctx, b, r, x, y, w, h) => { px(ctx, b, x, y, w, h); if (w > 2 && h > 2 && r) px(ctx, r, x + 1, y + 1, w - 2, h - 2); };
+  const box = (ctx, b, r, x, y, w, h) => { if (paper()) { penBox(ctx, b, r, x, y, w, h); return; } px(ctx, b, x, y, w, h); if (w > 2 && h > 2 && r) px(ctx, r, x + 1, y + 1, w - 2, h - 2); };
   const bestKey = () => (mode === 'errands' ? ERRANDS_KEY : HIDING_KEY);
   const sound = () => (typeof Sound !== 'undefined' ? Sound : null);
   const clearMusicTimer = () => { if (musicTimer !== null) { clearTimeout(musicTimer); musicTimer = null; } };
@@ -108,6 +141,7 @@ const Game = (() => {
 
   const ICON_EDGE = '#1c282c';
   function paintIcon(ctx, kind, x, y) {
+    if (paper()) { penSign(ctx, kind, x, y, 12); return; }
     const r = (c, ox, oy, w = 1, h = 1) => px(ctx, c, x + ox, y + oy, w, h);
     if (kind === 'coffee') {
       r('#7f969c', 3, 0, 1, 2); r('#7f969c', 6, 0); r('#7f969c', 7, 1);
@@ -129,12 +163,18 @@ const Game = (() => {
     c.width = 12; c.height = 12;
     c.setAttribute('aria-hidden', 'true');
     const ctx = c.getContext('2d');
+    if (paper()) Ink.fit(ctx, 28, 28, 12);
     ctx.imageSmoothingEnabled = false;
     paintIcon(ctx, kind, 0, 0);
     return c;
   }
 
   function paintHeart(ctx, x, y, full, p) {
+    if (paper()) {
+      const d = new Path2D('M5 8.4C1 5.6 .4 3.6 .8 2.2C1.5 .2 4.2 .4 5 2.4C5.9 .3 8.7 .3 9.2 2.3C9.6 3.9 8.6 5.8 5 8.4Z');
+      ctx.save(); ctx.translate(x, y); ctx.fillStyle = full ? p.heart : p.heartEmpty; ctx.fill(d); ctx.strokeStyle = p.edge; ctx.lineWidth = 0.8; ctx.lineJoin = 'round'; ctx.stroke(d); ctx.restore();
+      return;
+    }
     const B = p.edge, R = full ? p.heart : p.heartEmpty;
     px(ctx, B, x + 1, y, 3, 1); px(ctx, B, x + 6, y, 3, 1); px(ctx, B, x, y + 1, 10, 3);
     px(ctx, B, x + 1, y + 4, 8, 2); px(ctx, B, x + 2, y + 6, 6, 1); px(ctx, B, x + 3, y + 7, 4, 1); px(ctx, B, x + 4, y + 8, 2, 1);
@@ -164,6 +204,12 @@ const Game = (() => {
     const ctx = soundCanvas.getContext('2d');
     ctx.clearRect(0, 0, soundCanvas.width, soundCanvas.height); ctx.imageSmoothingEnabled = false;
     ctx.save(); ctx.scale(scaleK, scaleK);
+    if (paper()) {
+      ctx.strokeStyle = ink; ctx.lineWidth = 0.9; ctx.lineCap = ctx.lineJoin = 'round';
+      ctx.stroke(new Path2D(`M1 3.8L3 3.7L5.8 1L6 10L3 7.4L1 7.3Z${soundOn ? 'M8 3.8C9 4.8 9 6.2 8 7.2M9.8 2C12 4 12 7 9.8 9' : 'M8.2 3.8L11.6 7.4M11.6 3.7L8.2 7.4'}`));
+      ctx.restore();
+      return;
+    }
     px(ctx, ink, 1, 3, 2, 5); px(ctx, ink, 3, 2, 1, 7); px(ctx, ink, 4, 1, 1, 9); px(ctx, ink, 5, 0, 1, 11);
     if (soundOn) {
       px(ctx, ink, 7, 3); px(ctx, ink, 8, 4, 1, 3); px(ctx, ink, 7, 7);
@@ -373,7 +419,7 @@ const Game = (() => {
     for (let i = 0; i < n; i++) {
       const cx = deskX(i), happy = clockMs < happyUntil[i], failed = clockMs < failUntil[i];
       drawLook(crew[i].look, happy ? 'done' : 'working', animFrame + i * 2, happy);
-      ctx.drawImage(spCanvas, 0, 0, 40, 30, cx - 20, dY - 26, 40, 30);
+      stamp(ctx, cx - 20, dY - 26, 30);
       const dx = cx - Math.floor(deskW / 2);
       px(ctx, p.shade, dx + 1, dY + 12, deskW - 2, 2);
       px(ctx, p.edge, dx + 2, dY + 4, 2, 9); px(ctx, p.edge, dx + deskW - 4, dY + 4, 2, 9);
@@ -398,8 +444,8 @@ const Game = (() => {
       px(ctx, p.shade, jx - 7, jy - 1, 14, 2);
       drawLook(bossLook, 'done', animFrame, true);
       ctx.save();
-      if (boss.dir === -1) { ctx.translate(jx + 20, jy - 34 - bob); ctx.scale(-1, 1); ctx.drawImage(spCanvas, 0, 0); }
-      else ctx.drawImage(spCanvas, jx - 20, jy - 34 - bob);
+      if (boss.dir === -1) { ctx.translate(jx + 20, jy - 34 - bob); ctx.scale(-1, 1); stamp(ctx, 0, 0); }
+      else stamp(ctx, jx - 20, jy - 34 - bob);
       ctx.restore();
       if (boss.item) paintIcon(ctx, boss.item, boss.dir === -1 ? jx - 22 : jx + 10, jy - 25 - bob);
       if (shakeMs > 0) {
@@ -552,7 +598,7 @@ const Game = (() => {
         drawLook(a.look, a.isBoss ? 'done' : 'idle', animFrame + i, a.isBoss);
         ctx.save();
         if (atWindow) { ctx.beginPath(); ctx.rect(x, y, cellW, sillY(y, cellH) - y); ctx.clip(); }
-        ctx.drawImage(spCanvas, cx - 20, Math.max(y - 6, y + cellH - 48 + offsetY));
+        stamp(ctx, cx - 20, Math.max(y - 6, y + cellH - 48 + offsetY));
         ctx.restore();
       }
       paintFurniture(ctx, SPOTS[i].id, x, y, cellW, cellH, p);
@@ -595,7 +641,10 @@ const Game = (() => {
       wLog = colsB * cellW; hLog = rowsB * cellH;
     }
 
-    sceneCanvas.width = wLog; sceneCanvas.height = hLog;
+    const k = fine();
+    sceneCanvas.width = wLog * k; sceneCanvas.height = hLog * k; sceneCtx.setTransform(k, 0, 0, k, 0, 0);
+    spCanvas.width = spCanvas.height = SPRITE * k; spCtx.setTransform(k, 0, 0, k, 0, 0);
+    sceneCtx.imageSmoothingEnabled = spCtx.imageSmoothingEnabled = k > 1;
     canvasEl.width = wLog * physScale; canvasEl.height = hLog * physScale;
     const cssW = `${canvasEl.width / dpr}px`, cssH = `${canvasEl.height / dpr}px`;
     canvasEl.style.width = cssW; canvasEl.style.height = cssH;

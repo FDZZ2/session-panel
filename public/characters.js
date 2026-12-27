@@ -725,7 +725,8 @@ const Characters = (() => {
     flush(ctx, target);
   }
 
-  function paint(ctx, look, state, frame, gesture = false) {
+  // The pixel style. Characters.paint chooses between this one and the paper one.
+  function pixel(ctx, look, state, frame, gesture = false) {
     if (!ctx) return;
     const n = normalizeLook(look);
     const st = normalizeState(state);
@@ -743,5 +744,19 @@ const Characters = (() => {
     }
   }
 
-  return { paint, N, key };
+  function paint(ctx, look, state, frame, gesture = false) {
+    if (ctx && typeof Skin !== 'undefined') {
+      const v = ctx.canvas;
+      if (Skin.paper()) {
+        // A canvas of the page takes the size it has on the screen; the office and the game bring their own.
+        if (v.classList.contains('inked')) Ink.fit(ctx, v.clientWidth || 96, v.clientHeight || 96, N);
+        Cast.paint(ctx, normalizeLook(look), normalizeState(state), frame, gesture, Ink.night());
+        return;
+      }
+      if (v.dataset.ink) { v.width = v.height = N; delete v.dataset.ink; } // back from the paper style
+    }
+    pixel(ctx, look, state, frame, gesture);
+  }
+
+  return { paint, pixel, N, key };
 })();

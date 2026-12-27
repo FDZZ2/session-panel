@@ -2,13 +2,14 @@
 
 See all your AI coding chats at a glance. Every chat is a small animated character that works, waits for you, celebrates or sleeps, on a page that lives only on your computer.
 
-![Session Panel with invented chats: two need the person, the others work in their rooms](docs/panel.png)
+![Session Panel with invented chats: two need the person, the others work in their rooms](docs/paper.png)
 
 - **Know who needs you.** Chats that ask a question or need a permission step to the front of the office.
 - **Your limits in sight.** The 5-hour and weekly limits of every AI you use, together at the top, also the separate one for Claude and GPT in the plan of Antigravity. They turn red from 80 %.
 - **Three AIs, three characters.** Quill the owl is Claude, Echo is ChatGPT and Dew is Google Antigravity.
 - **A character for each project.** Your main AI gets a different color, hat, tool and room in every project, for good.
 - **A BOSS that you choose.** Tell one chat it is the BOSS and you can write to it from the panel.
+- **Two styles.** Drawn by hand on paper, or made of pixels like an old video game. Change it in **Settings**; every project keeps its character in both.
 - **One AI is enough.** Connect only the ones you use. The panel shows nothing about the others, and you can add them later with the same command.
 - **Private.** No account, no server on the internet, no tracking and no dependencies. It only needs Node.js.
 
@@ -29,7 +30,7 @@ A dash means that the tool does not tell anybody about it, so the panel cannot s
 
 If one AI hands a task to another, the helper appears with its base character, who called it and when it finished. It leaves 30 minutes after it becomes free. Your own chats stay for 7 days.
 
-Everybody is always at the office. Those who work have their own room, and if the rooms are full they work at a desk outside. Those who finish are free, and those who sleep use the sofa:
+Everybody is always at the office. Those who work have their own room, and if the rooms are full they work at a desk outside. Those who finish are free, and those who sleep use the sofa. This is the same office in the pixel style:
 
 ![The office on a busy day, with invented chats and limits](docs/office.png)
 
@@ -147,4 +148,4 @@ The first one also deletes the icon on the desktop. Then delete the folder. If y
 
 ## License
 
-[MIT](LICENSE). The typefaces Pixelify Sans and Tektur use the SIL Open Font License; see [licenses](licenses).
+[MIT](LICENSE). The typefaces Newsreader, Instrument Sans, Pixelify Sans and Tektur use the SIL Open Font License; see [licenses](licenses).

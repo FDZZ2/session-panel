@@ -153,7 +153,7 @@
 
   /* ---------- Cards ---------- */
   function character(look, state, seed) {
-    const v = el('canvas', 'character');
+    const v = el('canvas', 'character inked');
     v.width = v.height = 40;
     v.setAttribute('aria-hidden', 'true');
     return { v, look, state, seed, ctx: v.getContext('2d') };
@@ -244,7 +244,6 @@
   function startCard() {
     const box = el('div', 'empty'), who = character(ROBOT, 'idle', 0);
     box.append(who.v);
-    who.ctx.clearRect(0, 0, 40, 40);
     Characters.paint(who.ctx, ROBOT, 'idle', 2, false);
     if (data.hooks) {
       box.append(el('h2', '', 'No chats yet'), el('p', '', `Start a chat in ${(data.tools || []).join(' or ') || 'your AI'} and its character shows up here.`));
@@ -294,7 +293,8 @@
     stage.classList.toggle('is-tall', narrow && inState('waiting').length > 0 && inState('working').length > 1);
     const r = stage.getBoundingClientRect(), talk = $('talk');
     if (!r.width || !r.height) return;
-    S = r.width >= 1250 && r.height > 800 ? 3 : 2;
+    // Pixels need whole numbers; the pen does not.
+    S = Skin.paper() && !narrow ? Math.max(1.8, Math.min(3, r.width / 487, r.height / 340)) : r.width >= 1250 && r.height > 800 ? 3 : 2;
     W = Math.ceil(r.width / S);
     H = Math.ceil(r.height / S);
     const foot = talk.hidden ? 20 : Math.round((r.bottom - talk.getBoundingClientRect().top) / S) + 12;
@@ -302,12 +302,8 @@
     const key = JSON.stringify([W, H, S, foot, people]);
     if (key === peopleKey) return;
     peopleKey = key;
-    if (officeCanvas.width !== W || officeCanvas.height !== H) {
-      officeCanvas.width = W;
-      officeCanvas.height = H;
-      officeCanvas.style.width = `${W * S}px`;
-      officeCanvas.style.height = `${H * S}px`;
-    }
+    officeCanvas.style.width = `${W * S}px`;
+    officeCanvas.style.height = `${H * S}px`;
     for (const c of people) Gear.learn(c.look.color);
     place = Office.plan(people, W, H, foot);
     // The same chats are in the list, with keyboard and screen reader: here they are only for the eye and the pointer.
@@ -334,16 +330,22 @@
     paint();
   }
   function paint() {
-    if (place) Office.paint(officeCanvas.getContext('2d'), W, H, place, frame, dark.matches, picked);
+    const paper = Skin.paper();
+    if (place && paper) PaperOffice.paint(officeCanvas, W, H, S, place, frame, dark.matches, picked);
+    else if (place) {
+      if (officeCanvas.width !== W || officeCanvas.height !== H) { officeCanvas.width = W; officeCanvas.height = H; }
+      Office.paint(officeCanvas.getContext('2d'), W, H, place, frame, dark.matches, picked);
+    }
     const view = lists.parentNode.getBoundingClientRect();
     const top = Math.max(0, view.top), bottom = Math.min(innerHeight, view.bottom);
     for (const rec of cards.values()) {
       const box = rec.node.getBoundingClientRect();
       if (box.bottom < top || box.top > bottom) continue; // out of sight
       const { ctx, look, state, seed } = rec.canvas;
-      ctx.clearRect(0, 0, 40, 40);
-      Characters.paint(ctx, look, state, frame + seed, picked === rec.chat.id && frame % 32 < 16);
+      if (!paper) ctx.clearRect(0, 0, 40, 40);
+      Characters.paint(ctx, look, state, frame + seed, picked === rec.chat.id && (paper || frame % 32 < 16));
       if (!rec.room) continue;
+      if (paper) { PaperOffice.room(rec.room.v, rec.room.type, frame, dark.matches); continue; }
       const w = Math.round(rec.room.box.clientWidth / 3), h = Math.round(rec.room.box.clientHeight / 3), v = rec.room.v;
       if (!w || !h) continue;
       if (v.width !== w || v.height !== h) { v.width = w; v.height = h; }
@@ -438,6 +440,13 @@
     clearTimeout(pollTimer);
     animate();
     if (!document.hidden) poll();
+  });
+  Skin.onChange(() => { // everything is drawn again in the other style
+    peopleKey = usageKey = listKey = '';
+    for (const rec of cards.values()) rec.key = '';
+    Boss.restyle();
+    if (data) { drawUsage(); render(); }
+    paint();
   });
   still.addEventListener('change', animate);
   dark.addEventListener('change', paint);

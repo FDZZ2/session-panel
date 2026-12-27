@@ -88,6 +88,44 @@ test('every room is drawn', () => {
   }
 });
 
+// The paper style, with a pen that only checks its numbers.
+function sheet() {
+  const seen = [], ctx = { canvas: { dataset: {}, classList: { contains: () => false }, clientWidth: 126, clientHeight: 200, width: 0, height: 0, getContext: () => ctx } };
+  for (const k of ['save', 'restore', 'translate', 'scale', 'rotate', 'setTransform', 'clearRect', 'fillRect', 'drawImage', 'beginPath', 'moveTo', 'lineTo'])
+    ctx[k] = (...a) => { for (const x of a) assert.ok(typeof x !== 'number' || Number.isFinite(x), k); };
+  ctx.fill = (p) => { assert.match(ctx.fillStyle, /^#[0-9a-f]{6}$/i); seen.push(`${ctx.fillStyle}${p.d}`); };
+  ctx.stroke = (p) => { assert.match(ctx.strokeStyle, /^#[0-9a-f]{6}$/i); if (p) seen.push(`${ctx.strokeStyle}${p.d}`); };
+  return { ctx, seen };
+}
+const night = { matches: false, addEventListener() {} };
+const pen = vm.createContext({ devicePixelRatio: 2, matchMedia: () => night, Path2D: class { constructor(d) { assert.ok(!/NaN|undefined|Infinity/.test(d), d.slice(0, 80)); this.d = d; } }, Skin: { paper: () => true }, document: { createElement: () => sheet().ctx.canvas } }); pen.window = pen;
+for (const f of ['ink', 'trace', 'cast', 'gear', 'echo', 'quill', 'dew', 'characters', 'rooms', 'office', 'paper-office']) vm.runInContext(read(`${f}.js`), pen);
+const inked = (look, state, frame, gesture) => { const s = sheet(); vm.runInContext('Characters', pen).paint(s.ctx, look, state, frame, gesture); return s.seen.join(); };
+
+test('paper: every character is drawn in every state, and the BOSS and each design can be told apart', () => {
+  for (const look of all) for (const state of STATES) assert.ok(inked(look, state, 3, false).length > 1000);
+  for (const c of AIS) {
+    for (const s of STATES) assert.notEqual(inked(looks.boss(c), s, 2), inked(looks.base(c), s, 2));
+    const one = (o) => inked({ character: c, kind: 'project', color: 'blue', hat: 'cap', tool: 'laptop', room: 'web', ...o }, 'working', 2);
+    for (const [key, options] of [['color', looks.COLORS], ['hat', looks.HATS], ['tool', looks.TOOLS]]) assert.equal(new Set(options.map((v) => one({ [key]: v }))).size, options.length, `${c} ${key}`);
+    const own = Designs.check(design()); // a design made of pixels becomes a drawing, and it still moves
+    assert.ok(one(own).includes('#c03030') || inked({ character: c, kind: 'project', ...own }, 'working', 10).includes('#c03030'), c);
+  }
+  for (const look of [null, {}, { character: 'x' }]) inked(look, 'nothing', 1);
+});
+test('paper: the office and every room are drawn, by day and by night', () => {
+  const Office = vm.runInContext('Office', pen), Paper = vm.runInContext('PaperOffice', pen);
+  for (const room of [...looks.ROOMS, 'clock', 'plain', 'space', 'unknown']) for (const dark of [false, true]) { const s = sheet(); Paper.room(s.ctx.canvas, room, 0, dark); assert.ok(s.seen.length, room); }
+  const chats = ['done', 'working', 'working', 'waiting', 'idle', 'working', 'working'].map((state, i) => ({ id: `c${i}`, seed: i, state, boss: !i, look: i ? looks.base('echo') : looks.boss('quill') }));
+  for (const [W, H] of [[188, 320], [360, 300], [487, 351], [640, 400]]) for (const list of [[], chats, chats.filter((c) => c.state !== 'waiting')]) for (const dark of [false, true]) {
+    const s = sheet(); Paper.paint(s.ctx.canvas, W, H, 2, Office.plan(list, W, H, 74), 4, dark, 'c1'); assert.ok(s.seen.length > 3);
+  }
+});
+test('the small drawings of the paper style are the ones that its tool makes', () => {
+  for (const [, file] of read('paper.css').matchAll(/url\("([^"]+)"\)/g)) assert.ok(fs.existsSync(path.join(PUBLIC, file)), file);
+  for (const f of fs.readdirSync(PUBLIC).filter((x) => x.endsWith('.svg'))) assert.ok(!/<script|\son\w+=|href/.test(read(f)), f);
+});
+
 test('the page follows its own security policy', () => {
   for (const f of fs.readdirSync(PUBLIC).filter((x) => /\.(html|js|css)$/.test(x))) {
     const s = read(f);
@@ -170,7 +208,7 @@ test('the notice of a new version: what it says, its buttons, and the reload whe
   const quiet = new Proxy(function () {}, { get: (_t, k) => (k === Symbol.toPrimitive ? () => 0 : quiet), apply: () => quiet });
   const document = { ...node(), hidden: false, body: node(), documentElement: node(), getElementById: get, createElement: node };
   const window = { matchMedia: () => ({ matches: true, addEventListener() {} }), document, location: { reload: () => { reloads++; } }, addEventListener() {}, ResizeObserver: class { observe() {} }, AbortSignal, innerHeight: 600, innerWidth: 800, console, URL,
-    setTimeout: (f) => timers.push(f), clearTimeout() {}, setInterval: () => 0, clearInterval() {}, requestAnimationFrame() {}, Office: quiet, Characters: quiet, Rooms: quiet, Boss: quiet,
+    setTimeout: (f) => timers.push(f), clearTimeout() {}, setInterval: () => 0, clearInterval() {}, requestAnimationFrame() {}, Office: quiet, Characters: quiet, Rooms: quiet, Boss: quiet, PaperOffice: quiet, Skin: { paper: () => false, onChange() {} },
     fetch: async (url, o) => {
       if (o.method === 'POST') { sent.push([url, JSON.parse(o.body)]); return { ok: true }; }
       if (down) throw new Error('down');

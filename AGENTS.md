@@ -47,6 +47,7 @@ The panel shows the helper by itself when its hooks are connected. The panel nev
 - Settings of the person change only through `src/setup/install.js`: preview, yes, backup.
 - Do not invent support. Each adapter names the official documentation it follows, and what the AI does not report is not shown.
 - Original drawings only: no logos or mascots of any company. Arms stay short, and the BOSS is an office director, not a king.
+- There are two styles, paper and pixels ([docs/how-it-works.md](docs/how-it-works.md#the-two-styles)). What you add to the page has to look right in both, on light and on dark, on a computer and on a phone.
 - Everything in English. Tests and screenshots use invented data only.
 - Test with `npm test` and `node bin/panel.js demo`. Never test with the person's real settings: use `PANEL_DATA`, `PANEL_HOME`, `PANEL_CLAUDE_HOME`, `PANEL_CODEX_HOME` and `PANEL_GEMINI_HOME`.
 

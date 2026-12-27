@@ -9,18 +9,19 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="app.webmanifest">
-<link rel="preload" href="pixelify.woff" as="font" type="font/woff" crossorigin>
-<link rel="preload" href="tektur.woff" as="font" type="font/woff" crossorigin>
+<script src="skin.js"></script>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="boss.css">
 <link rel="stylesheet" href="game.css">
+<link rel="stylesheet" href="paper.css">
 </head>
 <body>
 <p id="sr-summary" class="sr-only" aria-live="polite"></p>
 <header class="bar">
-  <strong class="brand">Session Panel</strong>
+  <strong class="brand"><canvas class="brand-mark" aria-hidden="true"></canvas>Session Panel</strong>
   <p id="counts" class="counts"></p>
   <section id="usage" class="usage" aria-label="Usage limits" hidden></section>
+  <button id="settings" type="button" class="button settings-open" aria-label="Settings"><span class="settings-icon" aria-hidden="true"></span><span class="settings-word">Settings</span></button>
 </header>
 <div id="notice" class="notice" role="status" hidden>
   <span id="notice-text"></span>
@@ -49,7 +50,7 @@
     </div>
     <div id="people"></div>
     <div id="talk" class="talk" hidden>
-      <button id="open-boss" type="button" class="boss-open" aria-label="BOSS" hidden><canvas width="40" height="40" aria-hidden="true"></canvas><span>BOSS</span></button>
+      <button id="open-boss" type="button" class="boss-open" aria-label="BOSS" hidden><canvas class="inked" width="40" height="40" aria-hidden="true"></canvas><span>BOSS</span></button>
       <div class="talk-body">
         <p id="talk-text" class="talk-text" aria-live="polite"></p>
         <form id="talk-form" class="talk-form">
@@ -65,6 +66,9 @@
   </section>
 </main>
 <noscript class="noscript">This panel needs JavaScript.</noscript>
+<script src="ink.js"></script>
+<script src="trace.js"></script>
+<script src="cast.js"></script>
 <script src="gear.js"></script>
 <script src="echo.js"></script>
 <script src="quill.js"></script>
@@ -72,9 +76,11 @@
 <script src="characters.js"></script>
 <script src="rooms.js"></script>
 <script src="office.js"></script>
+<script src="paper-office.js"></script>
 <script src="sound.js"></script>
 <script src="game.js"></script>
 <script src="boss.js"></script>
+<script src="settings.js"></script>
 <script src="app.js"></script>
 <script src="pwa.js"></script>
 </body>

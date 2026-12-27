@@ -11,7 +11,7 @@ A good design answers one question: **could the person guess the project without
 | ![Quill without a hat or a tool](characters/quill.png) | ![Echo without a hat or a tool](characters/echo.png) | ![Dew without a hat or a tool](characters/dew.png) |
 | [Pixel by pixel](characters/quill.txt) | [Pixel by pixel](characters/echo.txt) | [Pixel by pixel](characters/dew.txt) |
 
-This is what you dress. Each character is 40 × 40 pixels. The text files have the same drawing with one letter for each color.
+This is what you dress. The panel also has a style drawn by hand, and turns the same design into a drawing by itself: you always design with pixels. Each character is 40 × 40 pixels. The text files have the same drawing with one letter for each color.
 
 **You can change:** the color of the body, the hat, the tool and the room.
 
