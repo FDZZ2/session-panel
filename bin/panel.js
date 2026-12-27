@@ -43,8 +43,9 @@ const [command = 'help', ...rest] = process.argv.slice(2);
 const flag = (f) => rest.includes(f), names = rest.filter((x) => !x.startsWith('-'));
 const fail = (text) => { console.error(text); process.exitCode = 1; };
 
+// Without an agent: a connection kept from a panel that was just stopped would look like another program.
 const ping = (port = PORT) => new Promise((done) => {
-  const req = http.get({ host: '127.0.0.1', port, path: '/api/ping', headers: { Host: `localhost:${port}` }, timeout: 1500 }, (res) => {
+  const req = http.get({ agent: false, host: '127.0.0.1', port, path: '/api/ping', headers: { Host: `localhost:${port}` }, timeout: 1500 }, (res) => {
     let s = ''; res.on('data', (c) => { s += c; if (s.length > 1000) req.destroy(); }).on('end', () => { try { const o = JSON.parse(s); done(o.app === 'session-panel' ? o : { other: true }); } catch { done({ other: true }); } });
   });
   req.on('timeout', () => req.destroy()).on('error', (e) => done(e.code === 'ECONNREFUSED' ? null : { other: true }));
@@ -57,17 +58,19 @@ function openBrowser(own) {
   const [file, args] = process.platform === 'win32' ? ['rundll32.exe', ['url.dll,FileProtocolHandler', URL]] : process.platform === 'darwin' ? ['open', [URL]] : ['xdg-open', [URL]];
   try { spawn(file, args, { detached: true, stdio: 'ignore' }).on('error', () => {}).unref(); } catch { /* the address is printed anyway */ }
 }
+// quiet: after an update. The panel was just stopped, and a slow computer gets more time before the new version is undone.
 async function start(own = false, quiet = false) {
-  const now = await ping();
+  const now = quiet ? null : await ping();
   if (now && now.other) return fail(`Another program is using port ${PORT}. Choose another one with PANEL_PORT.`);
   if (!now) {
     fs.mkdirSync(DATA, { recursive: true, mode: 0o700 });
     const file = path.join(DATA, 'panel.log');
     try { if (fs.statSync(file).size > 64e3) fs.truncateSync(file); } catch { /* there is none yet */ }
     const log = fs.openSync(file, 'a', 0o600);
-    spawn(process.execPath, [__filename, 'serve'], { cwd: ROOT, detached: true, windowsHide: true, stdio: ['ignore', log, log] }).unref();
+    let over = false; // it closed at once: no need to wait
+    spawn(process.execPath, [__filename, 'serve'], { cwd: ROOT, detached: true, windowsHide: true, stdio: ['ignore', log, log] }).on('exit', () => { over = true; }).unref();
     let up = null;
-    for (let i = 0; i < 40 && !up; i++) { pause(150); up = await ping(); }
+    for (let i = 0; i < (quiet ? 150 : 40) && !over && !(up && !up.other); i++) { pause(150); up = await ping(); }
     if (!up || up.other) { fail(`It did not start. The reason may be in ${file}`); return false; }
   }
   console.log(`${now ? 'It was already running' : 'Running'}: ${URL}`);

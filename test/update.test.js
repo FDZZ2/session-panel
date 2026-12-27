@@ -88,7 +88,7 @@ test('the page can only accept the version that the panel found, and only once',
 });
 
 // The whole way, with a real panel: the button, the restart, and going back when the new version does not start.
-test('the button updates the panel and restarts it, and a version that does not start is undone', { timeout: 120e3 }, async () => {
+test('the button updates the panel and restarts it, and a version that does not start is undone', { timeout: 180e3 }, async () => {
   const { home, copy, clone } = pair('real'), port = 10000 + (process.pid % 9000), data = path.join(dir, 'data'), address = `http://localhost:${port}`;
   for (const d of ['bin', 'src', 'hooks', 'public', 'package.json', '.gitignore']) fs.cpSync(path.join(ROOT, d), path.join(home, d), { recursive: true });
   const file = path.join(home, 'src', 'update.js'), code = fs.readFileSync(file, 'utf8');
@@ -104,11 +104,11 @@ test('the button updates the panel and restarts it, and a version that does not 
     });
     req.on('error', () => done(null)).on('timeout', () => req.destroy()); req.end(body && JSON.stringify(body));
   });
+  const log = () => { try { return fs.readFileSync(path.join(data, 'panel.log'), 'utf8'); } catch { return ''; } };
   const until = async (what, good) => {
     let last = null;
-    for (const end = Date.now() + 45e3; Date.now() < end; await new Promise((r) => setTimeout(r, 200))) { const r = await ask('/api/sessions'); last = r && r.code === 200 ? JSON.parse(r.text) : null; if (last && good(last)) return last; }
-    let log = ''; try { log = fs.readFileSync(path.join(data, 'panel.log'), 'utf8'); } catch { /* there is none */ }
-    return assert.fail(`${what}: ${JSON.stringify(last && last.update)}\n${log}`);
+    for (const end = Date.now() + 75e3; Date.now() < end; await new Promise((r) => setTimeout(r, 200))) { const r = await ask('/api/sessions'); last = r && r.code === 200 ? JSON.parse(r.text) : null; if (last && good(last)) return last; }
+    return assert.fail(`${what}: ${JSON.stringify(last && last.update)}\n${log()}`);
   };
   kept.push(() => { spawnSync(process.execPath, [panel, 'stop'], { env, encoding: 'utf8' }); });
 
@@ -120,7 +120,7 @@ test('the button updates the panel and restarts it, and a version that does not 
   assert.equal((await ask('/api/update', { to: 'b'.repeat(40) })).code, 409);
   assert.equal((await ask('/api/update', { to: good })).code, 200);
   const after = await until('it restarts', (o) => o.boot !== before.boot);
-  assert.equal(git(copy, 'rev-parse', 'HEAD'), good);
+  assert.equal(git(copy, 'rev-parse', 'HEAD'), good, log());
   assert.equal((await ask('/hello.js')).code, 200);
   assert.equal(after.update, null);
 
