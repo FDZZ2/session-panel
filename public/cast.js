@@ -122,9 +122,22 @@ const Cast = (() => {
   const PEN = { m: 'tap', o: [142, 140], p: [['paper', 'M118 157C122 136 134 112 158 100C160 122 146 146 124 153Z'], ['wash', 'M118 157C122 136 134 112 158 100C160 122 146 146 124 153Z'], [L, 'M118 157C122 136 134 112 158 100C160 122 146 146 124 153'], [F, 'M116 162C124 146 136 126 150 110']] };
   // Where the hat rests, and how much it goes down when asleep
   const HEAD = { quill: 47, echo: 47, dew: 60, robot: 50 }, HEAD_SLEEP = { quill: 87, echo: 90, dew: 98, robot: 87 };
+  // The headphones go around the head: [left ear, right ear, the band], awake and asleep. The other hats rest on top.
+  const EARS = {
+    dew: [[[56, 102], [149, 102], 'M58 90C66 68 84 53 102 52C120 53 138 68 147 90'], [[43, 134], [165, 134], 'M44 122C58 102 88 86 112 85C132 87 152 103 164 122']],
+  };
+  function headphones(who, asleep) {
+    const [l, r, band] = EARS[who][asleep ? 1 : 0], out = [['halo', band, '#2b2a28'], ['bold', band, '#8d99ad']];
+    for (const [[x, y], s] of [[l, 1], [r, -1]]) {
+      const cup = Ink.put('M-9 -12C-6 -16 4 -16 6 -13C8 -5 8 6 6 13C3 16 -6 16 -9 12C-12 5 -12 -5 -9 -12Z', x, y, s, 1), pad = Ink.put('M2 -13C9 -14 11 -8 11 0C11 8 9 14 2 13C4 5 4 -5 2 -13Z', x, y, s, 1);
+      out.push(['piece', cup, '#4a5468'], [L, cup], ['piece', pad, '#e0705c'], [F, pad]);
+    }
+    return out;
+  }
   const name = (p) => (typeof p === 'object' ? JSON.stringify(p) : p);
   function hat(look, state) {
     if (!look.hat) return null;
+    if (look.hat === 'headphones' && EARS[look.character]) return headphones(look.character, state === 'idle');
     const y = (state === 'idle' ? HEAD_SLEEP : HEAD)[look.character];
     return Trace.piece(`hat ${name(look.hat)}`, (l) => Gear.hat(l, look.hat, 19.5, 20, 2), 6, -20, y - 120);
   }

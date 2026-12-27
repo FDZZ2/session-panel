@@ -114,6 +114,14 @@ test('paper: every character is drawn in every state, and the BOSS and each desi
   }
   for (const look of [null, {}, { character: 'x' }]) inked(look, 'nothing', 1);
 });
+test('paper: headphones go around the head of Dew in every state', () => {
+  const wide = (hat, state) => { const s = sheet(); vm.runInContext('Characters', pen).paint(s.ctx, { character: 'dew', kind: 'project', color: 'blue', tool: 'book', hat }, state, 2); return s.seen; };
+  for (const state of STATES) {
+    const without = new Set(wide(null, state)), cups = wide('headphones', state).filter((d) => !without.has(d) && d.startsWith('#4a5468')).map((d) => d.slice(7).match(/-?\d+\.\d/g).map(Number)).map((n) => n.filter((_, i) => i % 2 === 0));
+    assert.equal(cups.length, 2, state);
+    assert.ok(Math.max(...cups[0]) > 48 && Math.max(...cups[0]) < 80 && Math.min(...cups[1]) > 120 && Math.min(...cups[1]) < 162, `${state}: one on each side, touching it`);
+  }
+});
 test('paper: the office and every room are drawn, by day and by night', () => {
   const Office = vm.runInContext('Office', pen), Paper = vm.runInContext('PaperOffice', pen);
   for (const room of [...looks.ROOMS, 'clock', 'plain', 'space', 'unknown']) for (const dark of [false, true]) { const s = sheet(); Paper.room(s.ctx.canvas, room, 0, dark); assert.ok(s.seen.length, room); }
