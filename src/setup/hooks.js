@@ -1,6 +1,7 @@
 'use strict';
 // What each AI needs in its settings, and how to add and remove it without touching anything else.
 // Pure functions: they receive the person's settings and return a new object.
+const { createHash } = require('crypto');
 const { HOOK } = require('../paths.js');
 
 const SCRIPT = HOOK.replace(/\\/g, '/'), NODE = process.execPath.replace(/\\/g, '/');
@@ -83,12 +84,21 @@ const CHANGES = {
   },
 };
 
-// The events that this version needs and these settings lack, or have in an older form. Where Node.js and the panel are does
-// not count: only what is asked to each AI.
-const plain = (o) => (Array.isArray(o) ? o.map(plain) : o && typeof o === 'object' ? Object.fromEntries(Object.keys(o).filter((k) => k !== 'command' && k !== 'args').sort().map((k) => [k, plain(o[k])])) : o);
+// The events that this version needs and these settings lack, or have in an older form.
+// Only what is asked to the AI counts: where Node.js and the panel are, other hooks in the same place and extra fields do not.
+const everything = (m) => m === undefined || m === null || m === '' || m === '*';
+const does = (h, need) => isOurs(h) && !!h.async === !!need.async && ['type', 'timeout'].every((k) => h[k] === need[k]);
+const covers = (g, need) => !!g && (need.hooks
+  ? Array.isArray(g.hooks) && (g.matcher === need.matcher || (everything(g.matcher) && everything(need.matcher))) && need.hooks.every((n) => g.hooks.some((h) => does(h, n)))
+  : does(g, need));
 function lacks(id, settings) {
-  const need = CHANGES[id].add({}), key = id === 'antigravity' ? NAME : 'hooks', have = (settings && settings[key]) || {};
-  const ours = (event) => (Array.isArray(have[event]) ? have[event] : []).map((g) => (g && Array.isArray(g.hooks) ? { ...g, hooks: g.hooks.filter(isOurs) } : g)).map((g) => JSON.stringify(plain(g)));
-  return Object.keys(need[key]).filter((event) => { const there = ours(event); return !need[key][event].every((g) => there.includes(JSON.stringify(plain(g)))); });
+  const key = id === 'antigravity' ? NAME : 'hooks', need = CHANGES[id].add({})[key], have = (settings && settings[key]) || {};
+  return Object.keys(need).filter((event) => !need[event].every((n) => Array.isArray(have[event]) && have[event].some((g) => covers(g, n))));
 }
-module.exports = { CHANGES, shellCommand, isOurs, lacks, NAME };
+// The same mark on every computer, and another one if a later version asks for that event in another form.
+function mark(id, event) {
+  const need = CHANGES[id].add({})[id === 'antigravity' ? NAME : 'hooks'][event];
+  const form = JSON.stringify(need, (k, v) => (k === 'command' || k === 'args' ? undefined : v));
+  return `${id} ${event} ${createHash('sha256').update(form).digest('hex').slice(0, 12)}`;
+}
+module.exports = { CHANGES, shellCommand, isOurs, lacks, mark, NAME };

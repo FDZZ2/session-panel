@@ -129,6 +129,9 @@ async function status() {
   const now = await ping(), { connected = [] } = require('../src/config.js').load(), { get } = require('../src/adapters/index.js');
   console.log(now && !now.other ? `Running: ${URL}` : 'Not running.');
   console.log(`Connected: ${connected.map((id) => get(id).product).join(', ') || 'none yet (run: install)'}`);
+  const { outdated, command: again } = require('../src/setup/pending.js');
+  const old = connected.filter((id) => outdated(id).length);
+  if (old.length) console.log(`One more step for ${old.map((id) => get(id).product).join(', ')}: ${again(old)}`);
   const b = require('../src/boss.js').current();
   console.log(`BOSS: ${b ? `a ${get(b.source).product} chat` : 'none yet'}`);
 }

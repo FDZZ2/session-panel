@@ -78,7 +78,9 @@ Claude Code sends the title. Codex does not, so the panel asks for the title of 
 
 A new version may need hooks that the one you installed did not have. The panel compares the settings of the AIs you connected with what it needs, and if something is missing it says so at the top, with the command to run (`install`, which shows the change and asks first). It never changes those settings by itself.
 
-Codex also skips each new hook until you trust it in `/hooks`. The panel asks Codex which ones wait, with the `hooks/list` request of `codex app-server`, every 10 minutes while you look at the panel, or every 15 seconds while one waits. If your version of Codex cannot answer, only the first notice appears. Both go away by themselves when it is done.
+Codex also skips each new hook until you trust it in `/hooks`. The panel asks Codex which ones wait, with the `hooks/list` request of `codex app-server`, every 10 minutes while you look at the panel, or every 15 seconds while the notice is open. If your version of Codex cannot answer, only the first notice appears. Both go away by themselves when it is done.
+
+**Got it** closes a notice for good, also after a restart: `data/config.json` keeps which hooks it was about (`seen`). Only something else shows again, such as another AI or a hook that a later version asks for. `node bin/panel.js status` still says which AI needs `install`.
 
 ## Usage limits
 

@@ -13,7 +13,7 @@
 
   let chats = [], usage = [], data = null, picked = null, offline = false, lastOk = 0, offset = 0;
   let place = null, S = 2, W = 0, H = 0, frame = 2, pollTimer = null, frameTimer = null, seq = 0;
-  let usageKey = '', peopleKey = '', boot = 0, updating = 0, later = '', pendingLater = '';
+  let usageKey = '', peopleKey = '', boot = 0, updating = 0, later = '', pendingSeen = '';
   const cards = new Map(); // chat id -> { node, key, chat, canvas, room, meta }
 
   function el(tag, className, text) {
@@ -128,8 +128,8 @@
 
   /* ---------- Something to do in an AI, after an update ---------- */
   function drawPending() {
-    const p = data.pending, key = p ? JSON.stringify(p) : '';
-    $('pending').hidden = !p || pendingLater === key;
+    const p = data.pending;
+    $('pending').hidden = !p || pendingSeen === p.key;
     if (!p) return;
     const names = p.names.length > 1 ? `${p.names.slice(0, -1).join(', ')} and ${p.names.at(-1)}` : p.names[0];
     setText($('pending-text'), p.command ? `This version of the panel needs one more step for ${names}. Run this in a terminal, read what it adds and accept it:`
@@ -137,6 +137,12 @@
     setText($('pending-command'), p.command || '');
     setText($('pending-after'), p.command && p.trust ? 'Then open Codex, write /hooks, and review and trust the new ones.' : '');
     $('pending-command').hidden = $('pending-copy').hidden = !p.command;
+  }
+  // The panel keeps it, so it does not come back in another window or after a restart.
+  async function closePending() {
+    const key = pendingSeen = data.pending.key;
+    drawPending();
+    try { await fetch('api/pending', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }) }); } catch { /* it stays closed in this window */ }
   }
   async function copyPending() {
     let ok = true;
@@ -427,7 +433,7 @@
   $('update-now').addEventListener('click', updateNow);
   $('update-later').addEventListener('click', () => { later = `${data.update.to}${data.update.failed ? ' failed' : ''}`; drawUpdate(); });
   $('pending-copy').addEventListener('click', copyPending);
-  $('pending-later').addEventListener('click', () => { pendingLater = JSON.stringify(data.pending); drawPending(); });
+  $('pending-seen').addEventListener('click', closePending);
   document.addEventListener('visibilitychange', () => {
     clearTimeout(pollTimer);
     animate();

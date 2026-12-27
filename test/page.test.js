@@ -197,13 +197,13 @@ test('the notice of a new version: what it says, its buttons, and the reload whe
   assert.ok(!get('notice-text').textContent.includes('Cannot reach'), 'while it restarts it is not an outage');
   down = false; assert.equal(reloads, 0);
   // Something to do in an AI, after an update.
-  const todo = get('pending'), shown = () => ['pending-text', 'pending-command', 'pending-after'].map((id) => (get(id).hidden ? '' : get(id).textContent)).join(' ').trim(), step = { names: ['Codex'], command: 'node "x" install codex', trust: true };
+  const todo = get('pending'), shown = () => ['pending-text', 'pending-command', 'pending-after'].map((id) => (get(id).hidden ? '' : get(id).textContent)).join(' ').trim(), step = { key: 'k1', names: ['Codex'], command: 'node "x" install codex', trust: true };
   await next({}); assert.equal(todo.hidden, true);
   await next({ pending: step }); assert.equal(todo.hidden, false); assert.match(shown(), /one more step for Codex\..*install codex Then open Codex, write \/hooks/); assert.equal(get('pending-copy').hidden, false);
-  await next({ pending: { names: ['Claude Code', 'Antigravity'], command: 'node "x" install claude antigravity', trust: false } }); assert.match(shown(), /for Claude Code and Antigravity\./); assert.doesNotMatch(shown(), /hooks/);
-  await next({ pending: { names: ['Codex'], command: null, trust: true } }); assert.match(shown(), /^Codex has something new.*\/hooks/); assert.equal(get('pending-copy').hidden, true);
-  get('pending-later').fire('click'); assert.equal(todo.hidden, true);
-  await next({ pending: { names: ['Codex'], command: null, trust: true } }); assert.equal(todo.hidden, true, 'it does not insist');
+  await next({ pending: { key: 'k2', names: ['Claude Code', 'Antigravity'], command: 'node "x" install claude antigravity', trust: false } }); assert.match(shown(), /for Claude Code and Antigravity\./); assert.doesNotMatch(shown(), /hooks/);
+  await next({ pending: { key: 'k3', names: ['Codex'], command: null, trust: true } }); assert.match(shown(), /^Codex has something new.*\/hooks/); assert.equal(get('pending-copy').hidden, true);
+  get('pending-seen').fire('click'); assert.equal(todo.hidden, true); await settle(); assert.deepEqual(sent.at(-1), ['api/pending', { key: 'k3' }], 'the panel keeps it');
+  await next({ pending: { key: 'k3', names: ['Codex'], command: null, trust: true } }); assert.equal(todo.hidden, true, 'it does not insist');
   await next({ pending: step }); assert.equal(todo.hidden, false); await next({ pending: null }); assert.equal(todo.hidden, true);
   await next({ boot: 2 }); assert.equal(reloads, 1);
 });

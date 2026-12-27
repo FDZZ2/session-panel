@@ -1,7 +1,7 @@
 'use strict';
 // The panel's web server. No dependencies; it listens on 127.0.0.1 only.
-// Three things can be written from the page: /api/seen (a question was seen), /api/boss (a message for the BOSS, and
-// nobody else) and /api/update (yes to the new version that the panel itself found). The server never runs anything it
+// Four things can be written from the page: /api/seen (a question was seen), /api/boss (a message for the BOSS, and
+// nobody else), /api/update (yes to the new version that the panel itself found) and /api/pending (a notice was read). The server never runs anything it
 // receives and can never approve a permission.
 const http = require('http');
 const fs = require('fs');
@@ -65,13 +65,13 @@ const server = http.createServer((req, res) => {
     if (!allowed(req)) return reply(403, 'text/plain', 'Not allowed');
     const route = req.url.split('?')[0];
 
-    if (req.method === 'POST' && ['/api/seen', '/api/boss', '/api/update'].includes(req.url)) {
+    if (req.method === 'POST' && ['/api/seen', '/api/boss', '/api/update', '/api/pending'].includes(req.url)) {
       if (!fromPanel(req)) return reply(403, 'text/plain', 'Not allowed');
       const toBoss = req.url === '/api/boss';
       return readBody(req, toBoss ? 30000 : 200, (body) => {
         if (body === null) { reply(413, 'text/plain', 'Too large'); return req.destroy(); }
         let code = 400;
-        try { const d = JSON.parse(body) || {}; code = toBoss ? boss.fromPage(d.text) : req.url === '/api/update' ? update.press(d.to) : markSeen(d.id, d.ts); } catch (e) { if (!(e instanceof SyntaxError)) code = 500; }
+        try { const d = JSON.parse(body) || {}; code = toBoss ? boss.fromPage(d.text) : req.url === '/api/update' ? update.press(d.to) : req.url === '/api/pending' ? pending.close(d.key) : markSeen(d.id, d.ts); } catch (e) { if (!(e instanceof SyntaxError)) code = 500; }
         json(code, { ok: code === 200 });
       });
     }

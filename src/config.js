@@ -1,5 +1,6 @@
 'use strict';
-// Choices of the person, kept in data/config.json: { mainAi, connected: [ids], usage: true|false, owner: hash }
+// Choices of the person, kept in data/config.json: { mainAi, connected: [ids], usage: true|false, owner: hash,
+// seen: [the notices of src/setup/pending.js that they closed] }
 const { CONFIG } = require('./paths.js');
 const { readJson, writeJson } = require('./files.js');
 

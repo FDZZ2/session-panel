@@ -109,6 +109,8 @@ test('only this computer and only its own page', async () => {
   assert.equal((await ask('/api/sessions', { method: 'DELETE' })).code, 405);
   assert.equal((await post('/api/update', { to: 'a'.repeat(40) }, { Origin: 'https://evil.example' })).code, 403);
   assert.equal((await post('/api/update', { to: 'a'.repeat(40) })).code, 409, 'only a version that the panel found');
+  assert.equal((await post('/api/pending', { key: 'a' }, { Origin: 'https://evil.example' })).code, 403);
+  assert.equal((await post('/api/pending', { key: 'a' })).code, 409, 'only a notice that is there');
 });
 
 test('files: only the ones in public, with a strict policy', async () => {
@@ -179,4 +181,17 @@ test('status and stop see this panel', () => {
   assert.match(run('status').stdout, /^Running/);
   assert.match(run('stop').stdout, /Stopped/);
   assert.match(run('status').stdout, /^Not running/);
+});
+test('a notice closed in the page stays closed when the panel starts again', async () => {
+  const own = path.join(dir, 'again'), codex = path.join(own, 'codex'), e = { ...env, PANEL_DATA: path.join(own, 'data'), PANEL_HOME: own, PANEL_CODEX_HOME: codex, PANEL_ONLY_PATH: '1', PATH: own, Path: own };
+  for (const [file, o] of [[path.join(own, 'data', 'config.json'), { connected: ['codex'] }], [path.join(codex, 'hooks.json'), {}]]) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(o)); }
+  const visit = async (work) => {
+    const p = spawn(process.execPath, [PANEL, 'serve'], { env: e, stdio: ['ignore', 'pipe', 'inherit'] });
+    try { await new Promise((done, fail) => { p.stdout.once('data', done); p.once('exit', () => fail(new Error('The server did not start'))); }); return await work((await cards()).pending); } finally { if (p.exitCode === null) { const gone = new Promise((r) => p.once('exit', r)); p.kill(); await gone; } }
+  };
+  await visit(async (n) => { assert.deepEqual(n.names, ['Codex']); assert.equal((await post('/api/pending', { key: n.key })).code, 200); assert.equal((await cards()).pending, null); });
+  await visit((n) => assert.equal(n, null));
+  assert.match(spawnSync(process.execPath, [PANEL, 'status'], { encoding: 'utf8', env: e }).stdout, /One more step for Codex: node ".*panel\.js" install codex/, 'it can still be found');
+  fs.writeFileSync(path.join(own, 'data', 'config.json'), JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(own, 'data', 'config.json'), 'utf8')), connected: ['codex', 'gemini'] }));
+  await visit((n) => assert.deepEqual(n.names, ['Gemini CLI']));
 });
