@@ -1,5 +1,5 @@
 'use strict';
-// The style of the page: "paper" (drawn by hand) or "pixel" (the first one). It is chosen in Settings and stays in this browser.
+// The style of the page: "paper" (drawn by hand) or "pixel" (made of pixels). It is chosen in Settings and stays in this browser.
 const Skin = (() => {
   const KEY = 'panel-style', NAMES = ['paper', 'pixel'], heard = [];
   let name = NAMES[0];

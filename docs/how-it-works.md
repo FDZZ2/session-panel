@@ -58,7 +58,7 @@ When a new project has no design, the BOSS is told in its own chat, once for eac
 
 ## The two styles
 
-The page has a paper style, drawn by hand, and the pixel style it began with. The person chooses in **Settings**; the choice stays in that browser (`localStorage`, `panel-style`), and without one it is paper. `public/skin.js` puts it in `data-style` of the page before anything is drawn.
+The page has a paper style, drawn by hand, and a pixel style, like an old video game. The person chooses in **Settings**; the choice stays in that browser (`localStorage`, `panel-style`), and without one it is paper. `public/skin.js` puts it in `data-style` of the page before anything is drawn.
 
 - Both use the same page, the same data and the same places in the office (`Office.plan`). `Characters.paint` draws a character in the style of the moment.
 - In the paper style every line is drawn three times by a slightly shaky hand (`Ink.hand`), and the three take turns. The colors for a dark screen are in `ink.js` and `paper.css`.

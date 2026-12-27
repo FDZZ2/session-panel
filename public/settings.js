@@ -2,7 +2,7 @@
 // Settings: for now, the style of the page. Each option is a small picture of the same three characters.
 (() => {
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
-  const STYLES = [['paper', 'Paper', 'Drawn by hand, with pen and pencil'], ['pixel', 'Pixels', 'The first style, like an old video game']];
+  const STYLES = [['paper', 'Paper', 'Drawn by hand, with pen and pencil'], ['pixel', 'Pixels', 'Made of pixels, like an old video game']];
   const TEAM = [['quill', 'base', 'done'], ['echo', 'boss', 'done'], ['dew', 'base', 'done']];
   let dialog = null, pictures = [];
 
