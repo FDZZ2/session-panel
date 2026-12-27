@@ -111,6 +111,8 @@ test('the button updates the panel and restarts it, and a version that does not 
     req.on('error', () => done(null)).on('timeout', () => req.destroy()); req.end(body && JSON.stringify(body));
   });
   const log = () => { try { return fs.readFileSync(path.join(data, 'panel.log'), 'utf8'); } catch { return ''; } };
+  // The new panel answers a moment before the process that updates it has finished. Stopping it in between would look like a version that does not start.
+  const finished = async (n) => { for (const end = Date.now() + 20e3; (log().match(/^Updated\.$/gm) || []).length < n; await new Promise((r) => setTimeout(r, 50))) assert.ok(Date.now() < end, log()); };
   const until = async (what, good) => {
     let last = null;
     for (const end = Date.now() + 75e3; Date.now() < end; await new Promise((r) => setTimeout(r, 200))) { const r = await ask('/api/sessions'); last = r && r.code === 200 ? JSON.parse(r.text) : null; if (last && good(last)) return last; }
@@ -129,6 +131,7 @@ test('the button updates the panel and restarts it, and a version that does not 
   assert.equal(git(copy, 'rev-parse', 'HEAD'), good, log());
   assert.equal((await ask('/hello.js')).code, 200);
   assert.equal(after.update, null);
+  await finished(1);
 
   // The panel is too busy to answer for a while, and its note is gone: it is still the one to restart.
   put(home, 'public/hello.js', "'use strict'; // 2\n"); const second = commit(home, 'another good version');
@@ -139,6 +142,7 @@ test('the button updates the panel and restarts it, and a version that does not 
   assert.equal((await ask('/api/update', { to: second })).code, 200);
   fs.writeFileSync(path.join(data, 'busy'), '');
   await until('it restarts although it was busy', (o) => o.boot !== calm.boot);
+  await finished(2);
   assert.equal(git(copy, 'rev-parse', 'HEAD'), second, log());
 
   put(home, 'src/server.js', "throw new Error('broken');\n"); const broken = commit(home, 'a broken version');
