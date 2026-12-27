@@ -182,6 +182,9 @@ test('the icon follows the style, also in the page that says the panel is off', 
   const [a, b] = ['app.webmanifest', 'app-paper.webmanifest'].map((f) => JSON.parse(read(f)));
   assert.equal(a.id, b.id, 'it is the same app'); assert.equal(a.icons.length, b.icons.length);
   for (const m of [a, b]) for (const i of m.icons.filter((x) => x.type === 'image/png')) assert.equal(`${fs.readFileSync(path.join(PUBLIC, i.src)).readUInt32BE(16)}x${fs.readFileSync(path.join(PUBLIC, i.src)).readUInt32BE(20)}`, i.sizes, i.src);
+  const ico = fs.readFileSync(path.join(PUBLIC, 'icon.ico')), icns = fs.readFileSync(path.join(PUBLIC, 'icon.icns'));
+  for (let i = 0; i < ico.readUInt16LE(4); i++) { const at = ico.readUInt32LE(18 + 16 * i); assert.equal(ico.toString('latin1', at + 1, at + 4), 'PNG'); assert.equal(ico.readUInt32BE(at + 16) % 256, ico[6 + 16 * i]); }
+  assert.equal(icns.toString('latin1', 0, 4), 'icns'); assert.equal(icns.readUInt32BE(4), icns.length);
   for (const [, f] of read('sw.js').matchAll(/'\/([\w.-]+\.\w+)'/g)) assert.ok(fs.existsSync(path.join(PUBLIC, f)), f);
 });
 
