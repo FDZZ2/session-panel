@@ -99,7 +99,7 @@ function sheet() {
 }
 const night = { matches: false, addEventListener() {} };
 const pen = vm.createContext({ devicePixelRatio: 2, matchMedia: () => night, Path2D: class { constructor(d) { assert.ok(!/NaN|undefined|Infinity/.test(d), d.slice(0, 80)); this.d = d; } }, Skin: { paper: () => true }, document: { createElement: () => sheet().ctx.canvas } }); pen.window = pen;
-for (const f of ['ink', 'trace', 'cast', 'gear', 'echo', 'quill', 'dew', 'characters', 'rooms', 'office', 'paper-office']) vm.runInContext(read(`${f}.js`), pen);
+for (const f of ['ink', 'trace', 'cast', 'gear', 'echo', 'quill', 'dew', 'characters', 'rooms', 'office', 'paper-office', 'paper-game']) vm.runInContext(read(`${f}.js`), pen);
 const inked = (look, state, frame, gesture) => { const s = sheet(); vm.runInContext('Characters', pen).paint(s.ctx, look, state, frame, gesture); return s.seen.join(); };
 
 test('paper: every character is drawn in every state, and the BOSS and each design can be told apart', () => {
@@ -121,9 +121,31 @@ test('paper: the office and every room are drawn, by day and by night', () => {
     const s = sheet(); Paper.paint(s.ctx.canvas, W, H, 2, Office.plan(list, W, H, 74), 4, dark, 'c1'); assert.ok(s.seen.length > 3);
   }
 });
+test('paper: both hidden games are drawn whole, by day and by night', () => {
+  const Game = vm.runInContext('PaperGame', pen), ITEMS = ['coffee', 'plan', 'idea'];
+  const seen = (f) => { const s = sheet(); f(s.ctx); assert.ok(s.seen.length, 'something is drawn'); return s.seen.join(); };
+  const each = (list, f) => assert.equal(new Set(list.map((v) => seen((ctx) => f(ctx, v)))).size, list.length, `${list} look different`);
+  try {
+    for (const dark of [false, true]) {
+      night.matches = dark;
+      each(ITEMS, (ctx, id) => Game.sign(ctx, id, 0, 0));
+      each([true, false], (ctx, on) => Game.heart(ctx, 0, 0, on)); each([true, false], (ctx, on) => Game.speaker(ctx, on));
+      each(Game.places, (ctx, id) => Game.place(ctx, id, 0, 0, 160, 140, { tick: 1, sill: 100 }));
+      each([undefined, 'good', 'bad'], (ctx, mark) => Game.place(ctx, 'box', 0, 0, 160, 140, { mark, tick: 1, sill: 100 }));
+      seen((ctx) => Game.walls(ctx, 320, 420, 2, 3));
+      for (const [W, H] of [[320, 300], [640, 380]]) for (const n of [1, 4]) {
+        let looks = 0;
+        seen((ctx) => Game.errands(ctx, { W, H, tick: 2, deskY: H / 2, deskW: 70, look: () => { looks++; }, crew: Array.from({ length: n }, (_, i) => ({ x: 50 + i * 60, look: {}, happy: i === 1, failed: i === 2 })),
+          bubbles: ITEMS.map((item, i) => ({ x: 9 + i * 40, y: 9, item, part: [1, 0.4, 0.1][i] })), boss: { x: 90, y: 200, look: {}, item: 'plan', bob: 0, wrong: n === 4, turned: n === 4 }, floats: [{ x: 9, y: 9, hot: true }, { x: 9, y: 9 }] }));
+        assert.equal(looks, n + 1, 'the team and the BOSS');
+      }
+    }
+  } finally { night.matches = false; }
+});
 test('the small drawings of the paper style are the ones that its tool makes', () => {
   for (const [, file] of read('paper.css').matchAll(/url\("([^"]+)"\)/g)) assert.ok(fs.existsSync(path.join(PUBLIC, file)), file);
   for (const f of fs.readdirSync(PUBLIC).filter((x) => x.endsWith('.svg'))) assert.ok(!/<script|\son\w+=|href/.test(read(f)), f);
+  for (const f of ['light', 'dark']) assert.match(read(`paper-frame-${f}.svg`), /viewBox="0 0 120 120" width="120" height="120"/, 'its size is fixed, or a big box cuts its lines');
 });
 
 test('the page follows its own security policy', () => {

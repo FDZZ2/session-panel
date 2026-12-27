@@ -141,7 +141,8 @@
 [data-style="paper"] .game-item { border: 0; background: var(--card); border-radius: 12px; font: 500 .9375rem/1.2 var(--font-body); }
 [data-style="paper"] .game-item canvas { width: 28px; height: 28px; }
 [data-style="paper"] .game-board { border: 0; border-radius: 0; }
-[data-style="paper"] .game-card { border: 0; box-shadow: var(--shadow-active); }
+[data-style="paper"] .game-card { gap: .375rem; padding: 14px 16px 16px; border: 5px solid; border-radius: 6px; border-image: var(--frame) 9 / 7px / 1px; background: var(--bg); }
+[data-style="paper"] .game-card-picture { flex: none; width: 104px; height: 104px; }
 [data-style="paper"] .game-card-title { font: 500 1.5rem/1.2 var(--font-display); }
 
 @media (max-width: 1099px) {

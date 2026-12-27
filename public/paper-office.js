@@ -203,5 +203,5 @@ const PaperOffice = (() => {
       if (s.desk) piece('desk', () => DESK, s.x, s.y, g);
     }
   }
-  return { paint, room };
+  return { paint, room, solid, at, ART, STAND };
 })();

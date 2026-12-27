@@ -48,15 +48,6 @@ const Game = (() => {
     },
   };
 
-  // The same places with the colors of the paper style. What was only texture has the color of its wall or its floor.
-  const SHEET = { wall: '#ffffff', stripe: '#ffffff', panel: '#ffffff', skirting: '#ffffff', floorLine: '#2b2a28', floorColor: '#ffffff', plank: '#ffffff', shade: '#e6e3dd', edge: '#2b2a28', wood: '#ecd3b4', woodL: '#f4e3cc', woodS: '#ecd3b4',
-    monitor: '#dbe7f6', screen: '#ffffff', glare: '#2b5fa6', pot: '#f8c99a', potS: '#f8c99a', leaf: '#b9dcb4', leafS: '#9fcd9a', metal: '#dbe7f6', metalL: '#eef5fd', metalS: '#8b8780', box: '#ecd3b4', boxS: '#dcbd97', boxL: '#f4e3cc',
-    curtain: '#a9c8f5', curtainS: '#8fb4ea', curtainL: '#c3d9f8', sky: '#dbe7f6', frame: '#ffffff', machine: '#f2a196', machineL: '#f7bdb5', machineS: '#ffffff', brew: '#8a5a3c', cup: '#ffffff', steam: '#f7f6f4', bubble: '#ffffff', bubbleEdge: '#2b2a28',
-    barBack: '#e6e3dd', barOk: '#58b877', barMid: '#f2c14e', barLow: '#d9604c', heart: '#e0705c', heartL: '#f7bdb5', heartEmpty: '#ffffff', good: '#58b877', bad: '#d9604c', paper: '#ffffff' };
-  const SHEET_DARK = { ...SHEET, wall: '#1f1e1d', stripe: '#1f1e1d', panel: '#1f1e1d', skirting: '#1f1e1d', floorLine: '#d9d6cf', floorColor: '#1f1e1d', plank: '#1f1e1d', shade: '#161514', edge: '#d9d6cf', wood: '#4d3d2b', woodL: '#5e4b36', woodS: '#4d3d2b', monitor: '#2b3a4f', screen: '#1f1e1d', glare: '#93b8ec',
-    pot: '#6b4a2b', potS: '#6b4a2b', leaf: '#38553a', leafS: '#2c452e', metal: '#2b3a4f', metalL: '#3a4d68', box: '#4d3d2b', boxS: '#3d3022', boxL: '#5e4b36', curtain: '#31496d', curtainS: '#28405f', curtainL: '#3d5a86', sky: '#2b3a4f', frame: '#1f1e1d', machine: '#6e3d36', machineL: '#85504a',
-    bubble: '#292826', bubbleEdge: '#d9d6cf', barBack: '#45423e', heartEmpty: '#1f1e1d', steam: '#33312f' };
-
   const mqDark = window.matchMedia('(prefers-color-scheme: dark)');
   const mqStill = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -93,31 +84,9 @@ const Game = (() => {
   const paper = () => Skin.paper(), fine = () => (paper() ? physScale : 1); // the pen needs all the pixels of the screen
   const drawLook = (look, state, frame, gesture) => { spCtx.clearRect(0, 0, SPRITE, SPRITE); Characters.paint(spCtx, look, state, frame, gesture); };
   const stamp = (ctx, x, y, h = SPRITE) => ctx.drawImage(spCanvas, 0, 0, SPRITE * fine(), h * fine(), x, y, SPRITE, h);
-  const palette = () => (paper() ? (mqDark.matches ? SHEET_DARK : SHEET) : mqDark.matches ? PAL.dark : PAL.light);
-  const outlines = new Map(); // the lines of each size of box
-  function penBox(ctx, b, fill, x, y, w, h) {
-    const key = `${w}x${h}`;
-    if (!outlines.has(key)) outlines.set(key, new Path2D(Ink.hand(Ink.rect(0, 0, w - 1, h - 1), w * 31 + h, 0.6)));
-    ctx.save(); ctx.translate(Math.round(x) + 0.5, Math.round(y) + 0.5);
-    if (fill) { ctx.fillStyle = fill; ctx.fillRect(0, 0, w - 1, h - 1); }
-    ctx.strokeStyle = b; ctx.lineWidth = 0.8; ctx.lineCap = 'round'; ctx.stroke(outlines.get(key));
-    ctx.restore();
-  }
-  // Small signs drawn with the pen, in the box of their pixel version
-  const SIGNS = {
-    coffee: [['paper', 'M12 26L62 26L58 78L18 78Z'], ['beak', 'M14 34L60 34L58 46L16 46Z'], ['ln', 'M12 26L62 26L58 78L18 78ZM62 36C80 34 80 60 60 60'], ['thin', 'M28 16C24 10 32 8 28 2M44 16C40 10 48 8 44 2']],
-    plan: [['wash', 'M8 24L74 24L74 68L8 68Z'], ['ln', 'M8 24L74 24L74 68L8 68Z'], ['pencil', 'M20 56L20 40L34 32L48 40L48 56M58 36L66 36M58 48L66 48']],
-    idea: [['butter', 'M40 12C16 12 14 40 30 52L30 62L52 62L52 52C68 40 64 12 40 12Z'], ['ln', 'M40 12C16 12 14 40 30 52L30 62L52 62L52 52C68 40 64 12 40 12ZM32 72L50 72'], ['pencil', 'M34 34L41 42L48 34']],
-  };
-  const signs = new Map();
-  function penSign(ctx, kind, x, y, size) {
-    if (!signs.has(kind)) signs.set(kind, Ink.make([{ p: SIGNS[kind] }], 9));
-    ctx.save(); ctx.translate(x, y); ctx.scale(size / 82, size / 82);
-    Ink.paint(ctx, signs.get(kind), { colors: Ink.colors(mqDark.matches), still: true });
-    ctx.restore();
-  }
+  const palette = () => (mqDark.matches ? PAL.dark : PAL.light);
   const px = (ctx, c, x, y, w = 1, h = 1) => { if (w > 0 && h > 0) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); } };
-  const box = (ctx, b, r, x, y, w, h) => { if (paper()) { penBox(ctx, b, r, x, y, w, h); return; } px(ctx, b, x, y, w, h); if (w > 2 && h > 2 && r) px(ctx, r, x + 1, y + 1, w - 2, h - 2); };
+  const box = (ctx, b, r, x, y, w, h) => { px(ctx, b, x, y, w, h); if (w > 2 && h > 2 && r) px(ctx, r, x + 1, y + 1, w - 2, h - 2); };
   const bestKey = () => (mode === 'errands' ? ERRANDS_KEY : HIDING_KEY);
   const sound = () => (typeof Sound !== 'undefined' ? Sound : null);
   const clearMusicTimer = () => { if (musicTimer !== null) { clearTimeout(musicTimer); musicTimer = null; } };
@@ -141,7 +110,7 @@ const Game = (() => {
 
   const ICON_EDGE = '#1c282c';
   function paintIcon(ctx, kind, x, y) {
-    if (paper()) { penSign(ctx, kind, x, y, 12); return; }
+    if (paper()) { PaperGame.sign(ctx, kind, x, y); return; }
     const r = (c, ox, oy, w = 1, h = 1) => px(ctx, c, x + ox, y + oy, w, h);
     if (kind === 'coffee') {
       r('#7f969c', 3, 0, 1, 2); r('#7f969c', 6, 0); r('#7f969c', 7, 1);
@@ -158,10 +127,10 @@ const Game = (() => {
     }
   }
 
-  function iconCanvas(kind) {
-    const c = document.createElement('canvas');
+  function iconCanvas(kind, old) {
+    const c = old || document.createElement('canvas');
     c.width = 12; c.height = 12;
-    c.setAttribute('aria-hidden', 'true');
+    c.setAttribute('aria-hidden', 'true'); c.dataset.kind = kind;
     const ctx = c.getContext('2d');
     if (paper()) Ink.fit(ctx, 28, 28, 12);
     ctx.imageSmoothingEnabled = false;
@@ -170,11 +139,7 @@ const Game = (() => {
   }
 
   function paintHeart(ctx, x, y, full, p) {
-    if (paper()) {
-      const d = new Path2D('M5 8.4C1 5.6 .4 3.6 .8 2.2C1.5 .2 4.2 .4 5 2.4C5.9 .3 8.7 .3 9.2 2.3C9.6 3.9 8.6 5.8 5 8.4Z');
-      ctx.save(); ctx.translate(x, y); ctx.fillStyle = full ? p.heart : p.heartEmpty; ctx.fill(d); ctx.strokeStyle = p.edge; ctx.lineWidth = 0.8; ctx.lineJoin = 'round'; ctx.stroke(d); ctx.restore();
-      return;
-    }
+    if (paper()) { PaperGame.heart(ctx, x, y, full); return; }
     const B = p.edge, R = full ? p.heart : p.heartEmpty;
     px(ctx, B, x + 1, y, 3, 1); px(ctx, B, x + 6, y, 3, 1); px(ctx, B, x, y + 1, 10, 3);
     px(ctx, B, x + 1, y + 4, 8, 2); px(ctx, B, x + 2, y + 6, 6, 1); px(ctx, B, x + 3, y + 7, 4, 1); px(ctx, B, x + 4, y + 8, 2, 1);
@@ -204,12 +169,7 @@ const Game = (() => {
     const ctx = soundCanvas.getContext('2d');
     ctx.clearRect(0, 0, soundCanvas.width, soundCanvas.height); ctx.imageSmoothingEnabled = false;
     ctx.save(); ctx.scale(scaleK, scaleK);
-    if (paper()) {
-      ctx.strokeStyle = ink; ctx.lineWidth = 0.9; ctx.lineCap = ctx.lineJoin = 'round';
-      ctx.stroke(new Path2D(`M1 3.8L3 3.7L5.8 1L6 10L3 7.4L1 7.3Z${soundOn ? 'M8 3.8C9 4.8 9 6.2 8 7.2M9.8 2C12 4 12 7 9.8 9' : 'M8.2 3.8L11.6 7.4M11.6 3.7L8.2 7.4'}`));
-      ctx.restore();
-      return;
-    }
+    if (paper()) { PaperGame.speaker(ctx, soundOn); ctx.restore(); return; }
     px(ctx, ink, 1, 3, 2, 5); px(ctx, ink, 3, 2, 1, 7); px(ctx, ink, 4, 1, 1, 9); px(ctx, ink, 5, 0, 1, 11);
     if (soundOn) {
       px(ctx, ink, 7, 3); px(ctx, ink, 8, 4, 1, 3); px(ctx, ink, 7, 7);
@@ -407,7 +367,32 @@ const Game = (() => {
     px(ctx, col, bx + 2, by + bh - 4, Math.max(1, Math.round(iw * pct)), 2);
   }
 
+  // The same moment, told to the pen.
+  function penErrands() {
+    const n = crew.length, dY = deskY(), walks = boss && (boss.state === 'going' || boss.state === 'back'), calm = mqStill.matches;
+    const shift = shakeMs > 0 && !calm ? (Math.floor(shakeMs / 60) % 2 ? 2 : -2) : 0;
+    PaperGame.errands(sceneCtx, {
+      W: wLog, H: hLog, deskY: dY, deskW: Math.min(34, Math.max(26, Math.floor(wLog / n - 6))), tick: calm ? 0 : animFrame + 1,
+      look: penLook,
+      crew: crew.map((m, i) => ({ look: m.look, x: deskX(i), happy: clockMs < happyUntil[i], failed: clockMs < failUntil[i] })),
+      bubbles: orders.map((o) => {
+        const x = deskX(o.who) + (n > 1 ? -9 : o.slot === 0 ? -24 : 6);
+        return { x: Math.max(1, Math.min(wLog - 20, x)), y: Math.max(2, dY - 46), item: o.item, part: Math.max(0, Math.min(1, o.patience / o.maxPatience)) };
+      }),
+      boss: boss && { look: bossLook, x: boss.x + shift, y: boss.y, turned: boss.dir === -1, bob: walks && !calm ? animFrame % 2 : 0, item: boss.item, wrong: shakeMs > 0 },
+      floats: floats.map((f) => ({ x: f.x, y: f.y - (f.t / f.dur) * 10, hot: f.hot })),
+    });
+    copyScene();
+  }
+  function penLook(look, state, x, y, height, late, gesture, turned) {
+    drawLook(look, state, animFrame + late, gesture);
+    sceneCtx.save(); sceneCtx.translate(turned ? x + SPRITE : x, y); if (turned) sceneCtx.scale(-1, 1);
+    stamp(sceneCtx, 0, 0, height);
+    sceneCtx.restore();
+  }
+
   function paintErrands() {
+    if (paper()) { penErrands(); return; }
     const ctx = sceneCtx, p = palette();
     drawRoom(ctx, 0, 0, wLog, hLog, Math.round(hLog * 0.52), p, true, true);
     const vx = Math.round(wLog * 0.5) - 18;
@@ -582,11 +567,8 @@ const Game = (() => {
       const x = col * cellW, y = row * cellH, floorY = y + cellH - 12;
       ctx.save();
       ctx.beginPath(); ctx.rect(x, y, cellW, cellH); ctx.clip();
-      drawRoom(ctx, x, y, cellW, cellH, floorY, p, false, false);
-
       const a = peeks[i], atWindow = SPOTS[i].id === 'curtain';
-      if (atWindow) paintWindow(ctx, x, y, cellW, cellH, p);
-      if (a) {
+      const peek = () => {
         let rise = 1;
         if (!mqStill.matches) {
           const u = Math.max(0, Math.min(1, a.t / a.dur));
@@ -600,7 +582,15 @@ const Game = (() => {
         if (atWindow) { ctx.beginPath(); ctx.rect(x, y, cellW, sillY(y, cellH) - y); ctx.clip(); }
         stamp(ctx, cx - 20, Math.max(y - 6, y + cellH - 48 + offsetY));
         ctx.restore();
+      };
+      if (paper()) {
+        PaperGame.place(ctx, SPOTS[i].id, x, y, cellW, cellH, { peek: a && peek, mark: marks[i] && marks[i].kind, tick: mqStill.matches ? 0 : animFrame + 1, sill: sillY(y, cellH) });
+        ctx.restore();
+        continue;
       }
+      drawRoom(ctx, x, y, cellW, cellH, floorY, p, false, false);
+      if (atWindow) paintWindow(ctx, x, y, cellW, cellH, p);
+      if (a) peek();
       paintFurniture(ctx, SPOTS[i].id, x, y, cellW, cellH, p);
       if (marks[i]) {
         const c = marks[i].kind === 'good' ? p.good : p.bad;
@@ -611,6 +601,7 @@ const Game = (() => {
       if (col > 0) px(ctx, p.floorLine, x, y, 1, cellH);
       if (row > 0) px(ctx, p.floorLine, x, y, cellW, 1);
     }
+    if (paper()) PaperGame.walls(ctx, wLog, hLog, colsB, rowsB);
     copyScene();
   }
 
@@ -691,14 +682,24 @@ const Game = (() => {
     return b;
   }
 
-  function showCard(title, lines, mainText, onMain) {
+  // In the paper style each card has a drawing of the BOSS: at work, resting or happy.
+  let picture = null;
+  const paintPicture = () => { if (picture) Characters.paint(picture.v.getContext('2d'), bossLook, picture.state, 1, false); };
+
+  function showCard(title, lines, mainText, onMain, state = 'working') {
     const since = performance.now();
     const calmly = (fn) => () => { if (performance.now() - since > 450) fn(); };
     const b1 = makeButton('game-btn game-btn-main', mainText, calmly(onMain));
     const t = wrap('game-card', el('h3', 'game-card-title', title),
       ...lines.map(([c, txt]) => el('p', c, txt)),
       wrap('game-card-buttons', b1, makeButton('game-btn', 'Exit', calmly(close))));
+    picture = null;
+    if (paper()) {
+      const v = el('canvas', 'game-card-picture inked'); v.setAttribute('aria-hidden', 'true');
+      picture = { v, state }; t.prepend(v);
+    }
     layerEl.textContent = ''; layerEl.appendChild(t); layerEl.hidden = false;
+    paintPicture();
     b1.focus();
   }
 
@@ -748,7 +749,7 @@ const Game = (() => {
       ['game-card-fact', `Score: ${score}`],
       ['game-card-fact', isBest ? `New best: ${best}` : `Best: ${best}`],
       ['game-card-line', score < 5 ? 'That was only the warm-up. Try again.' : phrases[score % phrases.length]],
-    ], 'Play again', play);
+    ], 'Play again', play, 'done');
     if (liveEl) liveEl.textContent = `Game over. Score ${score}. Best ${best}.`;
   }
   const onVisibility = () => {
@@ -757,7 +758,7 @@ const Game = (() => {
     const s = sound(); if (s) s.pause();
     if (phase !== 'playing') return;
     stopLoop(); phase = 'pause';
-    showCard('Paused', [['game-card-text', 'The game waited while you were away.']], 'Resume', resumeGame);
+    showCard('Paused', [['game-card-text', 'The game waited while you were away.']], 'Resume', resumeGame, 'idle');
   };
   const onKey = (e) => {
     if (active && e.key === 'Escape') { e.preventDefault(); close(); return; }
@@ -767,7 +768,7 @@ const Game = (() => {
     if (mode === 'errands') { const it = ITEMS.find((x) => x.hotkey === e.key); if (it) { e.preventDefault(); askItem(it.id); } }
     else if (e.key >= '1' && e.key <= '6') { e.preventDefault(); tapSpot(Number(e.key) - 1); }
   };
-  const onTheme = () => { if (active) { paintLives(); paintSoundIcon(); paintScene(); } };
+  const onTheme = () => { if (!active) return; paintLives(); paintSoundIcon(); paintScene(); paintPicture(); for (const v of root.querySelectorAll('.game-item canvas')) iconCanvas(v.dataset.kind, v); };
 
   function buildDOM(container) {
     root = el('section', 'game');

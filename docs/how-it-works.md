@@ -31,7 +31,7 @@ If the panel is off, the hooks still save the state. If a hook fails, the chat g
 | `src/setup/pending.js` | What is left to do in an AI after an update |
 | `public/` | The page, the drawings and the app files |
 | `public/skin.js`, `public/settings.js` | Which style the page has, and where it is chosen |
-| `public/ink.js`, `public/trace.js`, `public/cast.js`, `public/paper-office.js`, `public/paper.css` | The paper style |
+| `public/ink.js`, `public/trace.js`, `public/cast.js`, `public/paper-office.js`, `public/paper-game.js`, `public/paper.css` | The paper style |
 | `tools/make-paper.js` | Makes the small `paper-*.svg` drawings |
 | `data/` | Your data. Never shared, ignored by Git |
 
