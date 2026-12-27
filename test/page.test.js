@@ -122,6 +122,19 @@ test('paper: headphones go around the head of Dew in every state', () => {
     assert.ok(Math.max(...cups[0]) > 48 && Math.max(...cups[0]) < 80 && Math.min(...cups[1]) > 120 && Math.min(...cups[1]) < 162, `${state}: one on each side, touching it`);
   }
 });
+test('paper: the hands reach a narrow or a low tool, and stay where they were with a wide one', () => {
+  const box = (w, h) => ({ palette: { a: '#123456' }, rows: Array(h).fill('a'.repeat(w)) }), look = (character, tool) => ({ character, kind: 'project', color: 'blue', hat: null, tool });
+  // the middle of each hand, from left to right: [x, y] of the round ones
+  const hands = (c, tool) => inked(look(c, tool), 'working', 2).split(',').filter((d) => d.startsWith('#ffffff')).map((d) => { const n = d.slice(7).match(/-?\d+(\.\d+)?/g).map(Number), x = n.filter((_, i) => i % 2 === 0), y = n.filter((_, i) => i % 2); return [Math.min(...x), Math.max(...x), Math.min(...y), Math.max(...y)]; })
+    .filter(([a, b, e, f]) => Math.abs(b - a - 17) < 0.5 && Math.abs(f - e - 17) < 0.5).map(([a, b, e, f]) => [(a + b) / 2, (e + f) / 2]).sort((a, b) => a[0] - b[0]);
+  for (const c of ['echo', 'dew']) {
+    const [wide, narrow, low] = [box(24, 11), box(12, 11), box(24, 6)].map((t) => hands(c, t));
+    for (const h of [wide, narrow, low]) assert.equal(h.length, 2, c);
+    assert.ok(Math.abs(narrow[0][0] - 70) < 10 && Math.abs(narrow[1][0] - 130) < 10, `${c}: at the sides of a narrow one, ${narrow}`);
+    assert.ok(wide[0][0] < 60 && wide[1][0] > 140, `${c}: ${wide}`); assert.ok(low[0][1] > wide[0][1] && low[0][1] - wide[0][1] <= 12, `${c}: ${low}`);
+  }
+  for (const c of AIS) for (const hat of ['headphones']) for (const state of STATES) assert.ok(inked({ ...look(c, 'book'), hat }, state, 2).split('#4a5468').length === 3, `${c} ${state}: two ears`);
+});
 test('paper: the office and every room are drawn, by day and by night', () => {
   const Office = vm.runInContext('Office', pen), Paper = vm.runInContext('PaperOffice', pen);
   for (const room of [...looks.ROOMS, 'clock', 'plain', 'space', 'unknown']) for (const dark of [false, true]) { const s = sheet(); Paper.room(s.ctx.canvas, room, 0, dark); assert.ok(s.seen.length, room); }

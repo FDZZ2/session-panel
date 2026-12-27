@@ -67,5 +67,17 @@ const Trace = (() => {
     cache.set(id, parts);
     return parts;
   }
-  return { piece };
+  // From where to where a piece goes, in the rows between a and b, or in its first two rows if it is lower: [left, right, top]
+  function span(key, paints, a, b) {
+    const id = `${key}|span|${a}|${b}`;
+    if (cache.has(id)) return cache.get(id);
+    const l = layer();
+    for (const paint of paints) paint(l);
+    const all = [...l.m.keys()].map((k) => [k % N, Math.floor(k / N)]);
+    if (!all.length) return null;
+    const top = Math.min(...all.map(([, y]) => y)), from = Math.max(a, top), xs = all.filter(([, y]) => y >= from && y <= Math.max(b, from + 1)).map(([x]) => x), out = [Math.min(...xs), Math.max(...xs) + 1, top];
+    cache.set(id, out);
+    return out;
+  }
+  return { piece, span };
 })();

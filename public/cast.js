@@ -32,9 +32,16 @@ const Cast = (() => {
     return raised ? `M${x - 9 * s} ${y + 7}C${x - 13 * s} ${y - 4} ${x - 8 * s} ${y - 13} ${x - 2 * s} ${y - 9}C${x + 1 * s} ${y - 17} ${x + 9 * s} ${y - 13} ${x + 7 * s} ${y - 6}C${x + 14 * s} ${y - 8} ${x + 14 * s} ${y + 3} ${x + 6 * s} ${y + 8}Z`
       : `M${x - 8 * s} ${y - 7}C${x - 13 * s} ${y + 3} ${x - 7 * s} ${y + 11} ${x - 1 * s} ${y + 8}C${x + 3 * s} ${y + 13} ${x + 10 * s} ${y + 8} ${x + 8 * s} ${y - 6}Z`;
   }
-  function arm(who, side, pose, boss, move) {
+  // reach: how much further in and down the hand goes, to hold something. The sleeve turns to it and gets longer, not thinner.
+  function stretch(d, [hx, hy], [dx, dy]) {
+    if (!dx && !dy) return d;
+    const l = Math.hypot(hx, hy), m = Math.hypot(hx - dx, hy + dy), [ux, uy, vx, vy] = [hx / l, hy / l, (hx - dx) / m, (hy + dy) / m], n = d.match(/-?\d*\.?\d+/g).map(Number);
+    let i = 0;
+    return d.replace(/-?\d*\.?\d+/g, () => { const k = i++, [x, y] = [n[k - (k % 2)], n[k | 1]], a = ((x * ux + y * uy) * m) / l, b = y * ux - x * uy; return (k % 2 ? a * vy + b * vx : a * vx - b * vy).toFixed(1); });
+  }
+  function arm(who, side, pose, boss, move, reach = [0, 0]) {
     const s = side === 'left' ? -1 : 1, [lx, rx, y0] = SHOULDER[who], x = s < 0 ? lx : rx, y = y0;
-    const [d, h] = ARMS[pose], sleeve = Ink.put(d, x, y, s), hx = x + h[0] * s, hy = y + h[1], g = hand(who, hx, hy, s, pose === 'up');
+    const [d, h] = ARMS[pose], sleeve = Ink.put(stretch(d, h, reach), x, y, s), hx = x + (h[0] - reach[0]) * s, hy = y + h[1] + reach[1], g = hand(who, hx, hy, s, pose === 'up');
     const skin = who === 'quill' ? 'main' : 'paper';
     return { m: move || '', o: [x, y], p: [
       [P, g], who === 'quill' ? [skin, g] : null, [L, g],
@@ -122,12 +129,17 @@ const Cast = (() => {
   const PEN = { m: 'tap', o: [142, 140], p: [['paper', 'M118 157C122 136 134 112 158 100C160 122 146 146 124 153Z'], ['wash', 'M118 157C122 136 134 112 158 100C160 122 146 146 124 153Z'], [L, 'M118 157C122 136 134 112 158 100C160 122 146 146 124 153'], [F, 'M116 162C124 146 136 126 150 110']] };
   // Where the hat rests, and how much it goes down when asleep
   const HEAD = { quill: 47, echo: 47, dew: 60, robot: 50 }, HEAD_SLEEP = { quill: 87, echo: 90, dew: 98, robot: 87 };
-  // The headphones go around the head: [left ear, right ear, the band], awake and asleep. The other hats rest on top.
+  // The headphones go around each head: [left ear, right ear, the band]. The other hats rest on top.
   const EARS = {
-    dew: [[[56, 102], [149, 102], 'M58 90C66 68 84 53 102 52C120 53 138 68 147 90'], [[43, 134], [165, 134], 'M44 122C58 102 88 86 112 85C132 87 152 103 164 122']],
+    quill: [[49, 80], [152, 80], 'M50 68C55 28 146 28 151 68'], echo: [[36, 86], [167, 86], 'M37 74C39 27 165 28 168 74'],
+    dew: [[56, 102], [149, 102], 'M58 90C66 68 84 53 102 52C120 53 138 68 147 90'], robot: [[50, 80], [151, 80], 'M51 68C54 36 146 36 150 68'],
+  };
+  const EARS_SLEEP = {
+    quill: [[47, 122], [155, 122], 'M48 110C54 71 147 71 154 110'], echo: [[34, 126], [169, 126], 'M35 114C38 71 164 71 169 114'],
+    dew: [[43, 134], [165, 134], 'M44 122C58 102 88 86 112 85C132 87 152 103 164 122'], robot: [[49, 118], [152, 118], 'M50 106C54 73 147 73 151 106'],
   };
   function headphones(who, asleep) {
-    const [l, r, band] = EARS[who][asleep ? 1 : 0], out = [['halo', band, '#2b2a28'], ['bold', band, '#8d99ad']];
+    const [l, r, band] = (asleep ? EARS_SLEEP : EARS)[who], out = [['halo', band, '#2b2a28'], ['bold', band, '#8d99ad']];
     for (const [[x, y], s] of [[l, 1], [r, -1]]) {
       const cup = Ink.put('M-9 -12C-6 -16 4 -16 6 -13C8 -5 8 6 6 13C3 16 -6 16 -9 12C-12 5 -12 -5 -9 -12Z', x, y, s, 1), pad = Ink.put('M2 -13C9 -14 11 -8 11 0C11 8 9 14 2 13C4 5 4 -5 2 -13Z', x, y, s, 1);
       out.push(['piece', cup, '#4a5468'], [L, cup], ['piece', pad, '#e0705c'], [F, pad]);
@@ -137,11 +149,20 @@ const Cast = (() => {
   const name = (p) => (typeof p === 'object' ? JSON.stringify(p) : p);
   function hat(look, state) {
     if (!look.hat) return null;
-    if (look.hat === 'headphones' && EARS[look.character]) return headphones(look.character, state === 'idle');
+    if (look.hat === 'headphones') return headphones(look.character, state === 'idle');
     const y = (state === 'idle' ? HEAD_SLEEP : HEAD)[look.character];
     return Trace.piece(`hat ${name(look.hat)}`, (l) => Gear.hat(l, look.hat, 19.5, 20, 2), 6, -20, y - 120);
   }
   const gear = (look, step) => [{ p: Trace.piece(`tool ${step} ${name(look.tool)}`, (l) => Gear.tool(l, look.tool, step), 5, 0, 5) }];
+
+  // The hands go to the sides of the tool: a narrow one, or a low one, is held too
+  function reach(look) {
+    const who = look.character, [lx, rx, y] = SHOULDER[who], hand = y + ARMS.front[1][1];
+    const at = Trace.span(`hold ${name(look.tool)}`, [2, 6, 10, 14].map((step) => (l) => Gear.tool(l, look.tool, step)), Math.round((hand - 5) / 5), Math.round((hand - 5) / 5) + 3);
+    if (!at) return [[0, 0], [0, 0]];
+    const down = Math.max(0, Math.min(12, at[2] * 5 + 7 - hand)), close = (n) => Math.max(0, Math.min(26, n));
+    return [[close(at[0] * 5 + 2 - (lx + 6)), down], [close(rx - 6 - (at[1] * 5 - 2)), down]];
+  }
 
   // state: working, waiting, done, idle. pose "hello" is only for portraits.
   function build(look, state, hello, step) {
@@ -159,8 +180,9 @@ const Cast = (() => {
     if (halo.length) out.push({ m: 'breathe', o: [100, 178], p: halo });
     if (who === 'echo' || who === 'robot') out.push({ p: FEET[who].flatMap((d) => [[P, d], ['main', d], [L, d]]) });
     if (who === 'quill') out.push({ p: FEET.quill.map((d) => ['ln', d]) });
-    const right = arm(who, 'right', up || hello ? 'up' : 'front', boss, up || hello ? 'wave' : 'tap');
-    const left = arm(who, 'left', work ? 'front' : state === 'done' && !boss ? 'up' : 'down', boss, state === 'done' && !boss ? 'wave late' : work ? 'tap late' : '');
+    const [near, far] = work && look.tool && !boss ? reach(look) : [];
+    const right = arm(who, 'right', up || hello ? 'up' : 'front', boss, up || hello ? 'wave' : 'tap', up || hello ? undefined : far);
+    const left = arm(who, 'left', work ? 'front' : state === 'done' && !boss ? 'up' : 'down', boss, state === 'done' && !boss ? 'wave late' : work ? 'tap late' : '', work ? near : undefined);
     if (up) out.push(right);
     if (!work && !boss) out.push(left);
     inner.push([P, body], [wash, body], [L, body], ...detail(who, boss), ...(boss ? suit(who) : []), ...face(who, mood, boss, 0), ...(hat(look, state) || []));
