@@ -155,3 +155,46 @@ test('with more free chats than places, the office shows the latest ones', () =>
   const few = many.slice(0, 4), places = (list) => Office.plan(list, 487, 340, 0).out.map((o) => `${o.c.id}:${o.x}`);
   assert.deepEqual(places(few), places(few.map((c) => ({ ...c, ts: 100 - c.ts }))), 'if they fit, nobody moves');
 });
+
+// The page itself, with the least of a browser that it needs.
+test('the notice of a new version: what it says, its buttons, and the reload when the panel restarts', async () => {
+  const nodes = new Map(), sent = [], timers = [];
+  let reloads = 0, answer = null, down = false;
+  const node = () => {
+    const on = {}, n = { hidden: false, textContent: '', value: '', className: '', dataset: {}, style: { setProperty() {} }, childNodes: [], children: [], clientWidth: 800, clientHeight: 600,
+      classList: { add() {}, remove() {}, toggle() {} }, addEventListener: (k, f) => { on[k] = f; }, fire: (k) => on[k]({}), setAttribute() {}, removeAttribute() {}, append() {}, replaceChildren() {}, focus() {}, contains: () => false,
+      getBoundingClientRect: () => ({ top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 }), getContext: () => canvas(), querySelector: () => null, querySelectorAll: () => [] };
+    return n;
+  };
+  const get = (id) => { if (!nodes.has(id)) { nodes.set(id, node()); nodes.get(id).parentNode = node(); } return nodes.get(id); };
+  const quiet = new Proxy(function () {}, { get: (_t, k) => (k === Symbol.toPrimitive ? () => 0 : quiet), apply: () => quiet });
+  const document = { ...node(), hidden: false, body: node(), documentElement: node(), getElementById: get, createElement: node };
+  const window = { matchMedia: () => ({ matches: true, addEventListener() {} }), document, location: { reload: () => { reloads++; } }, addEventListener() {}, ResizeObserver: class { observe() {} }, AbortSignal, innerHeight: 600, innerWidth: 800, console, URL,
+    setTimeout: (f) => timers.push(f), clearTimeout() {}, setInterval: () => 0, clearInterval() {}, requestAnimationFrame() {}, Office: quiet, Characters: quiet, Rooms: quiet, Boss: quiet,
+    fetch: async (url, o) => {
+      if (o.method === 'POST') { sent.push([url, JSON.parse(o.body)]); return { ok: true }; }
+      if (down) throw new Error('down');
+      return { ok: true, json: async () => ({ now: Date.now(), boot: 1, hooks: true, tools: [], sessions: [], usage: [], boss: null, update: null, ...answer }) };
+    } };
+  window.window = window;
+  const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r)); };
+  const next = async (a) => { answer = a; await timers.pop()(); await settle(); };
+  vm.runInNewContext(read('app.js'), window); await settle();
+  const box = get('update'), words = () => get('update-text').textContent, buttons = () => [!get('update-now').hidden, !get('update-later').hidden];
+  assert.equal(box.hidden, true);
+  await next({ update: { to: 'a', changes: 1 } });
+  assert.equal(box.hidden, false); assert.match(words(), /new version of the panel \(1 change\)/); assert.deepEqual(buttons(), [true, true]);
+  get('update-later').fire('click'); assert.equal(box.hidden, true);
+  await next({ update: { to: 'a', changes: 1 } }); assert.equal(box.hidden, true, 'it does not insist');
+  await next({ update: { to: 'b', changes: 2 } }); assert.equal(box.hidden, false); assert.match(words(), /2 changes/);
+  await next({ update: { to: 'b', changes: 2, blocked: true } }); assert.match(words(), /cannot update by itself/); assert.deepEqual(buttons(), [false, true]);
+  await next({ update: { to: 'b', failed: true } }); assert.match(words(), /did not work/); assert.deepEqual(buttons(), [false, true]);
+  await next({ update: { to: 'c', changes: 2 } });
+  answer = { update: { to: 'c', running: true } }; get('update-now').fire('click'); await settle();
+  assert.deepEqual(sent, [['api/update', { to: 'c' }]]);
+  assert.match(words(), /Updating/); assert.deepEqual(buttons(), [false, false]);
+  down = true; await next(null);
+  assert.ok(!get('notice-text').textContent.includes('Cannot reach'), 'while it restarts it is not an outage');
+  down = false; assert.equal(reloads, 0);
+  await next({ boot: 2 }); assert.equal(reloads, 1);
+});

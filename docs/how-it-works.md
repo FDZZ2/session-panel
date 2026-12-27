@@ -21,6 +21,7 @@ If the panel is off, the hooks still save the state. If a hook fails, the chat g
 | `src/looks.js` | Which character each chat gets |
 | `src/boss.js`, `src/boss-command.js` | Mailbox of the BOSS |
 | `src/usage.js` | Usage limits |
+| `src/update.js` | New versions of the panel |
 | `src/designs.js`, `src/design-command.js`, `src/draw.js` | Designed characters: checks, command and preview |
 | `src/reminder.js` | The note for the BOSS about projects without a design |
 | `src/setup/desktop.js` | The icon on the desktop. It opens `panel app`: Edge or Chrome with `--app` |
@@ -70,9 +71,17 @@ Claude Code sends the title. Codex does not, so the panel asks for the title of 
 
 ## Usage limits
 
-At most every 10 minutes, and only while you look at the panel, it asks the AIs you connected: `claude -p "/usage"`, `agy usage`, and the `account/rateLimits/read` request of `codex app-server`. Antigravity is asked sooner, after 1 minute, when its chats have done something since the last answer (its hooks say so) and when you come back to the panel, so a limit that runs out shows soon. If an answer ever costs tokens, the panel stops asking until it is restarted. To turn this off, put `"usage": false` in `data/config.json`.
+At most every 5 minutes, and only while you look at the panel, it asks the AIs you connected: `claude -p "/usage"`, `agy usage`, and the `account/rateLimits/read` request of `codex app-server`. Antigravity is asked sooner, after 1 minute, when its chats have done something since the last answer (its hooks say so) and when you come back to the panel, so a limit that runs out shows soon. If an answer ever costs tokens, the panel stops asking until it is restarted. To turn this off, put `"usage": false` in `data/config.json`.
 
-When the week of a group of Antigravity runs out, its answer marks the 5 hours of that group as disabled and leaves an old number there. The panel shows them as spent until the week returns.
+When the week runs out, the 5 hours cannot be used either, so the panel shows them at 100 % until the week returns, whatever number their program gives. This goes for Claude, for Gemini, and apart for the Claude and GPT models of Antigravity.
+
+## Updates
+
+At most every 30 minutes, and only while you look at the panel, it asks the official repository on GitHub, with `git fetch`, if `main` has something newer. Nothing about you or your chats is sent, and your files do not change. If there is a new version, the page says so.
+
+It is installed only when you press **Update now**, or with `node bin/panel.js update`. The copy moves forward to exactly that version (`git merge --ff-only`) and the panel restarts. If the new one does not start, the copy goes back to the one before and the page says so. The page can only accept the version that the panel itself found: it cannot send an address or a command.
+
+It needs Git, and a copy cloned from the official repository, in its branch `main` and without commits of your own. If files of the copy were changed, the page says that it cannot update by itself. To turn this off, put `"updates": false` in `data/config.json`.
 
 ## Another AI
 

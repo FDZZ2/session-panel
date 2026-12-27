@@ -12,7 +12,7 @@ const { readJson, writeJson, list } = require('./files.js');
 const { find } = require('./programs.js');
 const { load } = require('./config.js');
 
-const EVERY = 10 * 60e3, RETRY = [60e3, 2 * 60e3, 5 * 60e3];
+const EVERY = 5 * 60e3, RETRY = [60e3, 2 * 60e3, 5 * 60e3];
 const SOON = 60e3;   // a source with `active` waits only this long when its chats moved, or when the person comes back to look
 const SETTLE = 30e3; // a reading this close to the last activity may miss it: one more is needed
 const AWAY = 15e3;   // the page asks every few seconds; a longer silence means that nobody was looking
@@ -42,9 +42,9 @@ function toResult(windows, cost = false) {
 // Two things change in its answer when a limit runs out:
 //   - A spent limit can come without any `remaining_…`. With the time when it returns, that means nothing is left.
 //   - When the week is spent, the 5 hours of that group come as `disabled`, with an old number that looks almost free.
-//     They cannot be used until the week returns, so they show as spent until then.
+//     That number is dropped, and visible() shows them as spent.
 const OTHERS = 'Claude and GPT';
-const ANTIGRAVITY = [['gemini-5h', '5 hours', 'gemini-weekly'], ['gemini-weekly', 'Week'], ['3p-5h', '5 hours', '3p-weekly', OTHERS], ['3p-weekly', 'Week', null, OTHERS]];
+const ANTIGRAVITY = [['gemini-5h', '5 hours'], ['gemini-weekly', 'Week'], ['3p-5h', '5 hours', OTHERS], ['3p-weekly', 'Week', OTHERS]];
 function antigravityWindow(bucket) {
   if (!bucket || bucket.disabled) return null;
   const resetsAt = Date.parse(bucket.reset_time) || null, silent = !Object.keys(bucket).some((k) => k.startsWith('remaining'));
@@ -58,10 +58,8 @@ function parseAntigravity(text) {
   if (!o) return { state: login(text) ? 'login' : 'none', cost: false };
   const cost = !!(o.usage && o.usage.total_tokens > 0);
   const buckets = ((o.command && o.command.data && o.command.data.groups) || []).flatMap((g) => g.buckets || []);
-  const bucket = (id) => buckets.find((b) => b && b.id === id);
-  const r = toResult(ANTIGRAVITY.map(([id, name, weekId, group]) => {
-    const b = bucket(id), week = b && b.disabled && weekId ? antigravityWindow(bucket(weekId)) : null;
-    const w = week && week.used >= 99.5 ? { used: 100, resetsAt: week.resetsAt } : antigravityWindow(b);
+  const r = toResult(ANTIGRAVITY.map(([id, name, group]) => {
+    const w = antigravityWindow(buckets.find((b) => b && b.id === id));
     return w && { name, ...(group ? { group } : {}), ...w };
   }).filter(Boolean), cost);
   return r.state === 'none' && login(`${o.response} ${o.error}`) ? { state: 'login', cost } : r;
@@ -118,7 +116,10 @@ function run(cmd, source, done) {
 function visible(windows, basic, now) {
   const v = windows.map((w) => (w.resetsAt && w.resetsAt <= now ? { ...w, used: null, resetsAt: null, renewed: true } : w));
   const first = basic.map((n) => v.find((w) => w.name === n) || { name: n, used: null, resetsAt: null });
-  return [...first, ...v.filter((w) => !first.includes(w))];
+  // With the week spent, the 5 hours cannot be used either, whatever their number says: spent until the week returns.
+  const spent = (w) => !!w && w.used >= 99.5, week = first.find((w) => w.name === 'Week'), i = first.findIndex((w) => w.name === '5 hours');
+  if (i >= 0 && spent(week)) first[i] = { name: '5 hours', used: 100, resetsAt: week.resetsAt && spent(v.find((w) => w.name === '5 hours')) ? Math.max(week.resetsAt, first[i].resetsAt || 0) : week.resetsAt };
+  return [...first, ...v.filter((w) => !basic.includes(w.name))];
 }
 
 // When a chat of this AI last did something: each event of the hooks touches the folder of its chat.
@@ -149,7 +150,7 @@ function create(source, locate = find, start = run) {
     };
     try { start(cmd, source, finish); } catch { finish('', false); }
   }
-  // Called on each visit: it asks only while someone looks at the panel, and at most every 10 minutes.
+  // Called on each visit: it asks only while someone looks at the panel, and at most every 5 minutes.
   // With `active`, every minute while its chats are being used, and also when the person comes back to the panel.
   return (now) => {
     if (now - visited > AWAY) back = true;

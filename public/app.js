@@ -13,7 +13,7 @@
 
   let chats = [], usage = [], data = null, picked = null, offline = false, lastOk = 0, offset = 0;
   let place = null, S = 2, W = 0, H = 0, frame = 2, pollTimer = null, frameTimer = null, seq = 0;
-  let usageKey = '', peopleKey = '';
+  let usageKey = '', peopleKey = '', boot = 0, updating = 0, later = '';
   const cards = new Map(); // chat id -> { node, key, chat, canvas, room, meta }
 
   function el(tag, className, text) {
@@ -100,6 +100,29 @@
       }
       return box;
     }));
+  }
+
+  /* ---------- A new version of the panel ---------- */
+  function drawUpdate() {
+    const u = data.update, running = !!u && !!u.running;
+    if (!running && Date.now() - updating > 5000) updating = 0;
+    $('update').hidden = !u || (!running && later === `${u.to}${u.failed ? ' failed' : ''}`);
+    if (!u) return;
+    setText($('update-text'), running || updating ? 'Updating the panel. It comes back by itself in a moment.'
+      : u.failed ? 'The new version did not work, so the panel stays on the one it had.'
+        : u.blocked ? 'There is a new version of the panel, but the files of this copy were changed, so it cannot update by itself.'
+          : `There is a new version of the panel (${u.changes} ${u.changes === 1 ? 'change' : 'changes'}).`);
+    $('update-now').hidden = running || !!updating || !!u.failed || !!u.blocked;
+    $('update-later').hidden = running || !!updating;
+  }
+  async function updateNow() {
+    updating = Date.now();
+    drawUpdate();
+    try {
+      const r = await fetch('api/update', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: data.update.to }) });
+      if (!r.ok) updating = 0;
+    } catch { updating = 0; }
+    poll();
   }
 
   /* ---------- Cards ---------- */
@@ -340,6 +363,9 @@
       if (!r.ok) throw new Error(String(r.status));
       const d = await r.json();
       if (mine !== seq) return;
+      // The panel restarted, maybe with new files. A message half written is not lost.
+      if (boot && d.boot !== boot && (updating || ![...document.querySelectorAll('input, textarea')].some((x) => x.value))) { location.reload(); return; }
+      boot = boot || d.boot;
       const back = offline || !lastOk;
       data = d;
       offline = false;
@@ -356,6 +382,7 @@
       woke = back;
     } catch {
       if (mine !== seq) return;
+      if (updating && Date.now() - updating < 90e3) { pollTimer = setTimeout(poll, 1000); return; } // it is restarting
       offline = true;
       document.body.classList.add('offline');
       notice.className = 'notice outage';
@@ -369,12 +396,15 @@
     if (!fresh) return;
     Boss.update((data.hooks && data.boss) || null); // without an AI connected there is nobody to choose
     drawUsage();
+    drawUpdate();
     render();
     if (woke) animate();
   }
 
   Boss.init({ button: $('open-boss'), onSeen: poll, onResize: layout, team: () => inState('working').filter((c) => !c.boss) });
   retry.addEventListener('click', poll);
+  $('update-now').addEventListener('click', updateNow);
+  $('update-later').addEventListener('click', () => { later = `${data.update.to}${data.update.failed ? ' failed' : ''}`; drawUpdate(); });
   document.addEventListener('visibilitychange', () => {
     clearTimeout(pollTimer);
     animate();

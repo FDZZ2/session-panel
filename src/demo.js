@@ -61,7 +61,7 @@ function run() {
   scene(data, path.join(path.parse(ROOT).root, 'demo-projects'));
   choose(data, 'claude', 'demo-boss');
   extras(data);
-  const child = spawn(process.execPath, [path.join(ROOT, 'bin', 'panel.js'), 'serve'], { stdio: 'inherit', env: { ...cleanEnv(), PANEL_DATA: data, PANEL_PORT: port, PANEL_USAGE: 'demo', PANEL_CLAUDE_HOME: path.join(data, 'claude') } });
+  const child = spawn(process.execPath, [path.join(ROOT, 'bin', 'panel.js'), 'serve'], { stdio: 'inherit', env: { ...cleanEnv(), PANEL_DATA: data, PANEL_PORT: port, PANEL_USAGE: 'demo', PANEL_UPDATES: '0', PANEL_CLAUDE_HOME: path.join(data, 'claude') } });
   // Every 20 seconds the BOSS starts or finishes something, to see both of its movements.
   const base = claude('boss', path.join(path.parse(ROOT).root, 'demo-projects', 'front-desk'), 'Front desk'), record = path.join(data, 'claude', 'sessions', '1000.json');
   let busy = false;

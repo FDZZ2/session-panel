@@ -11,7 +11,7 @@ const { scene, choose, extras, cleanEnv, SECRET } = require('../src/demo.js');
 
 const PANEL = path.join(__dirname, '..', 'bin', 'panel.js'), PORT = 20000 + (process.pid % 20000);
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'panel-test-')), data = path.join(dir, 'data'), projects = path.join(dir, 'projects');
-const env = { ...cleanEnv(), PANEL_DATA: data, PANEL_PORT: String(PORT), PANEL_USAGE: '0', PANEL_CLAUDE_HOME: path.join(data, 'claude') };
+const env = { ...cleanEnv(), PANEL_DATA: data, PANEL_PORT: String(PORT), PANEL_USAGE: '0', PANEL_UPDATES: '0', PANEL_CLAUDE_HOME: path.join(data, 'claude') };
 let child;
 
 function ask(route, { method = 'GET', headers = {}, body } = {}) {
@@ -90,6 +90,8 @@ test('only this computer and only its own page', async () => {
   for (const headers of [{ Origin: 'https://evil.example' }, { Origin: 'null' }, { 'Content-Type': 'text/plain' }, { 'Sec-Fetch-Site': 'cross-site' }]) assert.equal((await post('/api/boss', { text: 'x' }, headers)).code, 403);
   assert.equal((await ask('/api/boss', { method: 'POST', body: '{}' })).code, 403, 'without Origin');
   assert.equal((await ask('/api/sessions', { method: 'DELETE' })).code, 405);
+  assert.equal((await post('/api/update', { to: 'a'.repeat(40) }, { Origin: 'https://evil.example' })).code, 403);
+  assert.equal((await post('/api/update', { to: 'a'.repeat(40) })).code, 409, 'only a version that the panel found');
 });
 
 test('files: only the ones in public, with a strict policy', async () => {

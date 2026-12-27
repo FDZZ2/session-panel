@@ -22,7 +22,7 @@ function computer(t, ...installed) {
   const has = (ai) => fs.mkdirSync(path.join(d, AIS[ai].folder), { recursive: true });
   installed.forEach(has);
   const data = path.join(d, 'data');
-  const env = { ...cleanEnv(), PANEL_DATA: data, PANEL_HOME: d, PANEL_CLAUDE_HOME: path.join(d, 'claude'), PANEL_CODEX_HOME: path.join(d, 'codex'), PANEL_GEMINI_HOME: path.join(d, 'gemini'), PANEL_ONLY_PATH: '1', PANEL_USAGE: '0', PATH: '', Path: '' };
+  const env = { ...cleanEnv(), PANEL_DATA: data, PANEL_HOME: d, PANEL_CLAUDE_HOME: path.join(d, 'claude'), PANEL_CODEX_HOME: path.join(d, 'codex'), PANEL_GEMINI_HOME: path.join(d, 'gemini'), PANEL_ONLY_PATH: '1', PANEL_USAGE: '0', PANEL_UPDATES: '0', PATH: '', Path: '' };
   const node = (args, extra = {}) => { const r = spawnSync(process.execPath, args, { encoding: 'utf8', env: { ...env, ...extra }, input: '' }); return { code: r.status, out: r.stdout + r.stderr }; };
   return {
     d, has, node, panel: (...args) => node([PANEL, ...args]),

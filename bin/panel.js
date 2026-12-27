@@ -19,6 +19,7 @@ const HELP = `Session Panel
   app                  The same, in a window of its own (Edge or Chrome)
   stop                 Stop it
   status               Say if it is running and which AIs are connected
+  update               Look for a new version, install it and restart
   serve                Run it in this window (Ctrl+C stops it)
   demo                 Show it with invented chats, without touching anything of yours
 
@@ -56,7 +57,7 @@ function openBrowser(own) {
   const [file, args] = process.platform === 'win32' ? ['rundll32.exe', ['url.dll,FileProtocolHandler', URL]] : process.platform === 'darwin' ? ['open', [URL]] : ['xdg-open', [URL]];
   try { spawn(file, args, { detached: true, stdio: 'ignore' }).on('error', () => {}).unref(); } catch { /* the address is printed anyway */ }
 }
-async function start(own = false) {
+async function start(own = false, quiet = false) {
   const now = await ping();
   if (now && now.other) return fail(`Another program is using port ${PORT}. Choose another one with PANEL_PORT.`);
   if (!now) {
@@ -67,10 +68,11 @@ async function start(own = false) {
     spawn(process.execPath, [__filename, 'serve'], { cwd: ROOT, detached: true, windowsHide: true, stdio: ['ignore', log, log] }).unref();
     let up = null;
     for (let i = 0; i < 40 && !up; i++) { pause(150); up = await ping(); }
-    if (!up || up.other) return fail(`It did not start. The reason may be in ${file}`);
+    if (!up || up.other) { fail(`It did not start. The reason may be in ${file}`); return false; }
   }
   console.log(`${now ? 'It was already running' : 'Running'}: ${URL}`);
-  if (!flag('--no-open')) openBrowser(own);
+  if (!quiet && !flag('--no-open')) openBrowser(own);
+  return true;
 }
 async function stop() {
   const now = await ping(), saved = readJson(pidFile);
@@ -81,6 +83,31 @@ async function stop() {
   for (let i = 0; i < 20 && alive(now.pid); i++) pause(100);
   fs.rmSync(pidFile, { force: true });
   console.log('Stopped.');
+}
+// Also run by the server, with --to, when the person presses the button. This process keeps the old code in memory, so
+// it can go back if the new one does not start.
+async function update() {
+  const U = require('../src/update.js');
+  let to = flag('--to') ? rest[rest.indexOf('--to') + 1] : null;
+  if (!to) {
+    const r = await U.look();
+    if (r.state === 'current') return console.log('The panel is up to date.');
+    if (r.state === 'offline') return fail('The new version could not be looked up. Check the connection.');
+    if (r.state === 'none') return fail('This copy does not update by itself: it is not the main branch of the official repository, or it has commits of its own. Use Git.');
+    if (r.blocked) return fail('There is a new version, but files of this copy were changed. Undo or save those changes first.');
+    if (!(await ask(`There is a new version (${r.changes} ${r.changes === 1 ? 'change' : 'changes'}) in ${U.HOME}. Install it?`))) return console.log('Nothing was changed.');
+    to = r.to;
+  }
+  const from = await U.apply(to);
+  if (!from) return fail('The new version could not be installed. Nothing was changed.');
+  const now = await ping(), saved = readJson(pidFile);
+  if (!now || now.other || !saved || saved.pid !== now.pid) return console.log('Updated. It will be used the next time the panel starts.');
+  await stop();
+  if (await start(false, true)) { U.failed(null); return console.log('Updated.'); }
+  if (readJson(pidFile)) await stop();
+  U.failed(to);
+  if (await U.back(from)) await start(false, true);
+  return fail('The new version did not start, so the panel went back to the one before.');
 }
 async function status() {
   const now = await ping(), { connected = [] } = require('../src/config.js').load(), { get } = require('../src/adapters/index.js');
@@ -112,6 +139,7 @@ async function main() {
     case 'app': return start(true);
     case 'stop': return stop();
     case 'status': return status();
+    case 'update': return update();
     case 'serve': return serve();
     case 'demo': return require('../src/demo.js').run();
     case 'install': return setup(false);

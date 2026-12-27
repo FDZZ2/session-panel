@@ -1,7 +1,8 @@
 'use strict';
 // The panel's web server. No dependencies; it listens on 127.0.0.1 only.
-// Two things can be written from the page: /api/seen (a question was seen) and /api/boss (a message for the BOSS,
-// and nobody else). The server never runs anything it receives and can never approve a permission.
+// Three things can be written from the page: /api/seen (a question was seen), /api/boss (a message for the BOSS, and
+// nobody else) and /api/update (yes to the new version that the panel itself found). The server never runs anything it
+// receives and can never approve a permission.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -12,9 +13,11 @@ const { sessions, noteDesigns, bossInfo, markSeen, connected, deleteOld } = requ
 const boss = require('./boss.js');
 const { load } = require('./config.js');
 const { get } = require('./adapters/index.js');
+const update = require('./update.js').create();
 
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.woff': 'font/woff' };
 const BINARY = new Set(['image/png', 'font/woff']);
+const BOOT = Date.now(); // it changes when the panel restarts, so an open page loads its new files
 const HEADERS = {
   'Content-Security-Policy': "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cross-Origin-Resource-Policy': 'same-origin', 'Cache-Control': 'no-store',
@@ -26,7 +29,7 @@ function overview() {
   const s = sessions(), info = bossInfo(s), ids = new Set([...(load().connected || []), ...connected().map((a) => a.id)]);
   noteDesigns(s);
   return {
-    app: 'session-panel', now: Date.now(), hooks: ids.size > 0, tools: [...ids].map(get).filter((a) => a && a.home).map((a) => a.product), usage: usage(),
+    app: 'session-panel', now: Date.now(), boot: BOOT, update: update.news(), hooks: ids.size > 0, tools: [...ids].map(get).filter((a) => a && a.home).map((a) => a.product), usage: usage(),
     sessions: s.cards.map(({ _key, ...c }) => c),
     boss: info ? { set: true, ...info, lastReply: boss.lastReply() } : { set: false, invite: INVITE },
   };
@@ -61,13 +64,13 @@ const server = http.createServer((req, res) => {
     if (!allowed(req)) return reply(403, 'text/plain', 'Not allowed');
     const route = req.url.split('?')[0];
 
-    if (req.method === 'POST' && (req.url === '/api/seen' || req.url === '/api/boss')) {
+    if (req.method === 'POST' && ['/api/seen', '/api/boss', '/api/update'].includes(req.url)) {
       if (!fromPanel(req)) return reply(403, 'text/plain', 'Not allowed');
       const toBoss = req.url === '/api/boss';
       return readBody(req, toBoss ? 30000 : 200, (body) => {
         if (body === null) { reply(413, 'text/plain', 'Too large'); return req.destroy(); }
         let code = 400;
-        try { const d = JSON.parse(body) || {}; code = toBoss ? boss.fromPage(d.text) : markSeen(d.id, d.ts); } catch (e) { if (!(e instanceof SyntaxError)) code = 500; }
+        try { const d = JSON.parse(body) || {}; code = toBoss ? boss.fromPage(d.text) : req.url === '/api/update' ? update.press(d.to) : markSeen(d.id, d.ts); } catch (e) { if (!(e instanceof SyntaxError)) code = 500; }
         json(code, { ok: code === 200 });
       });
     }

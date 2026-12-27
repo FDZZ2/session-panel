@@ -105,6 +105,7 @@ Press **Choose your BOSS** in the panel, copy the text and paste it in the chat 
 | `node bin/panel.js start` / `stop` / `status` | Start it, stop it, or see how it is |
 | `node bin/panel.js demo` | Show it with invented chats |
 | `node bin/panel.js install` / `uninstall` | Connect or disconnect your AIs (`--dry-run` only shows the change) |
+| `node bin/panel.js update` | Look for a new version, install it and restart |
 | `node bin/panel.js autostart on` / `off` | Start it when you sign in, or not |
 | `node bin/panel.js desktop on` / `off` | Create or delete the icon on the desktop |
 
@@ -116,13 +117,14 @@ Press **Choose your BOSS** in the panel, copy the text and paste it in the chat 
 - The panel saves the state of each chat, its title, the folder where it began, the model and the steps of its plan. It does **not** save what you write, what the AI answers, commands or file contents. The one exception is the mailbox of the BOSS, which is deleted after 7 days.
 - Everything is in the `data` folder, inside the panel. Chats without activity are deleted after 7 days.
 - The usage bars come from each tool's own command. The panel never opens a password, key or token.
+- To know if there is a new version, it asks this repository on GitHub from time to time. It sends nothing about you, and you can [turn it off](docs/how-it-works.md#updates).
 - It cannot approve anything or run what the page sends, and a failure in the panel never stops a chat.
 
 More detail in [docs/how-it-works.md](docs/how-it-works.md).
 
 ## Update and uninstall
 
-Update: `git pull`, then `node bin/panel.js stop` and `start`.
+When there is a new version, the panel says so at the top: press **Update now**. It installs it and restarts by itself. You can also run `node bin/panel.js update`. With an old copy that does not have this yet: `git pull`, then `node bin/panel.js stop` and `start`.
 
 Uninstall:
 

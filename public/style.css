@@ -57,6 +57,7 @@ canvas { display: block; image-rendering: pixelated; }
 .meter-reset { font-size: .75rem; white-space: nowrap; }
 
 .notice { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 8px 24px; border-bottom: 1px solid var(--hairline); }
+.notice-buttons { display: flex; gap: 8px; }
 .notice.outage { background: var(--ink); color: var(--bg); }
 
 /* The office */
