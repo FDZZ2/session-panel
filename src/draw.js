@@ -83,6 +83,12 @@ function both(looks, k = 4) {
   }));
   return png(c);
 }
+// How low the portrait of a character reaches in its picture, from 0 to 1.
+function feet(look, style) {
+  const c = style === 'paper' ? inked(look, 'done', 2, true, 4) : one(look, 'done', 2, true);
+  for (let y = c.h - 1; y >= 0; y--) for (let x = 0; x < c.w; x++) if (c.px[(y * c.w + x) * 4 + 3] > 0.25) return (y + 1) / c.h;
+  return 0;
+}
 // The same drawing as text, one letter for each color, for an AI that cannot open images.
 function bare(character) {
   const c = one({ character, kind: 'project', color: 'brown', hat: null, tool: null }, 'working', 2), names = new Map(), rows = [];
@@ -99,4 +105,4 @@ function bare(character) {
   }
   return `${[...names].map(([hex, n]) => `${n} ${hex}`).join('\n')}\n\n     ${'0123456789'.repeat(4)}\n${rows.map((r, y) => `${String(y).padStart(3)}  ${r}`).join('\n')}\n`;
 }
-module.exports = { sheet, both, bare };
+module.exports = { sheet, both, bare, feet };

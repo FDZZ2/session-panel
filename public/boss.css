@@ -16,8 +16,8 @@
 .boss-open { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; min-width: 80px; padding: 0 0 4px; border: 0; border-radius: 8px; background: none; color: inherit; font: 400 1rem/1.1 var(--font-display); cursor: pointer; }
 .boss-open canvas { width: 80px; height: 80px; margin: -6px 0; image-rendering: pixelated; pointer-events: none; }
 .boss-open > span:not(.boss-dot) { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
-.boss-open .boss-dot { position: absolute; top: 4px; right: 4px; }
-@media (max-width: 1099px) { .boss-open { min-width: 56px; } .boss-open canvas { width: 80px; height: 80px; margin: -8px -12px; } }
+.boss-open .boss-dot { position: absolute; bottom: 8px; right: 4px; } /* next to the word, where no character reaches */
+@media (max-width: 1099px) { .boss-open { min-width: 56px; } .boss-open canvas { width: 80px; height: 80px; margin: -8px; } .boss-open .boss-dot { right: 0; } }
 
 /* Unread reply dot */
 .boss-dot {

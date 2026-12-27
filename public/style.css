@@ -135,7 +135,7 @@ canvas { display: block; image-rendering: pixelated; }
   .notice { padding: 8px 16px; }
   .room { display: block; }
   .stage { height: 640px; }
-  .stage.is-tall { height: 744px; }
+  .stage.is-tall { height: 756px; }
   .headline { left: 16px; top: 16px; }
   .headline h1:not(.is-long) { font-size: 2rem; }
   .bubble { padding: 8px 10px; }

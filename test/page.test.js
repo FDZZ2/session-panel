@@ -135,6 +135,19 @@ test('paper: the hands reach a narrow or a low tool, and stay where they were wi
   }
   for (const c of AIS) for (const hat of ['headphones']) for (const state of STATES) assert.ok(inked({ ...look(c, 'book'), hat }, state, 2).split('#4a5468').length === 3, `${c} ${state}: two ears`);
 });
+test('the drawing of the BOSS never covers its word, in both styles, on a computer and on a phone', () => {
+  const css = (file, style) => { // [height, bottom margin] of the picture: on a computer and on a phone
+    const at = style === 'paper' ? '\\[data-style="paper"\\] \\.boss-open canvas' : '\\.boss-open canvas';
+    return [...read(file).matchAll(new RegExp(`${at} \\{([^}]*)\\}`, 'g'))].map((m) => { const h = /height: (\d+)px/.exec(m[1]), v = /margin: ([^;]+);/.exec(m[1])[1].split(' ').map(parseFloat); return [h ? Number(h[1]) : 80, v.length > 2 ? v[2] : v[0]]; });
+  };
+  for (const [style, file] of [['paper', 'paper.css'], ['pixel', 'boss.css']]) {
+    const sizes = css(file, style); assert.equal(sizes.length, 2, style);
+    for (const c of AIS) {
+      const feet = Draw.feet(looks.boss(c), style); // the last line with something drawn, from 0 to 1
+      for (const [h, margin] of sizes) assert.ok(h * (1 - feet) + margin >= 1.5, `${style} ${c} ${h}: ${h * (1 - feet) + margin}`);
+    }
+  }
+});
 test('paper: the office and every room are drawn, by day and by night', () => {
   const Office = vm.runInContext('Office', pen), Paper = vm.runInContext('PaperOffice', pen);
   for (const room of [...looks.ROOMS, 'clock', 'plain', 'space', 'unknown']) for (const dark of [false, true]) { const s = sheet(); Paper.room(s.ctx.canvas, room, 0, dark); assert.ok(s.seen.length, room); }

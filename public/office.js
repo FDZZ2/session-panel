@@ -156,7 +156,7 @@ const Office = (() => {
     const leftEdge = big ? Math.max(sofaX + sofaW + 16, from - 14) : Math.min(200, W - 120);
     const loungeRug = showSofa ? { x: Math.max(6, sofaX - 10), y: sofaY + 30, w: clamp(leftEdge - Math.max(6, sofaX - 10), sofaW + 12, phone ? W - 16 : 196), h: clamp(base - (sofaY + 30) - 10, 34, 52) } : null;
     // The BOSS has no room: it sits at a big desk in the middle of the floor, where it can see everybody.
-    const chief = boss ? (loungeRug && !phone ? { x: ri(loungeRug.x + loungeRug.w / 2) - 20, y: Math.min(sofaY + 25, base - 48) } : { x: big ? 16 : ri(W / 2) - 20, y: big ? floor - 1 : floor + 40 }) : null;
+    const chief = boss ? (loungeRug && !phone ? { x: ri(loungeRug.x + loungeRug.w / 2) - 20, y: Math.min(sofaY + 25, base - 48) } : { x: big ? 16 : ri(W / 2) - 20, y: big ? floor - 1 + clamp(waitY - floor - 74, 0, 4) : floor + 40 }) : null; // below the tag of the room, if there is space above the bubbles
     const byChief = (x, y) => chief && Math.abs(x - chief.x) < 46 && Math.abs(y - chief.y) < 34;
     if (chief && boss.state !== 'waiting') out.push({ c: boss, ...chief, z: 1, chief: true, tag: { x: chief.x + 20, y: chief.y + 35 } });
     const table = loungeRug && !phone && !chief ? { x: ri(sofaX + sofaW / 2 - 22), y: sofaY + 35, w: 44, h: 14 } : null;
