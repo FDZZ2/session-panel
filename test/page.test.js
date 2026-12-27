@@ -4,8 +4,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 const vm = require('vm');
-const looks = require('../src/looks.js'), Designs = require('../src/designs.js'), Draw = require('../src/draw.js');
+const looks = require('../src/looks.js'), Designs = require('../src/designs.js'), Draw = require('../src/draw.js'), { Pen, Path2D } = require('../src/pen.js');
 
 const PUBLIC = path.join(__dirname, '..', 'public'), read = (f) => fs.readFileSync(path.join(PUBLIC, f), 'utf8');
 const page = vm.createContext({}); page.window = page;
@@ -216,6 +217,36 @@ test('the design rules: the example is valid and the base characters are the rea
   for (const name of [...looks.HATS, ...looks.TOOLS, ...looks.ROOMS, ...looks.COLORS]) assert.ok(guide.includes(`\`${name}\``), name);
   for (const c of ['quill', 'echo', 'dew']) assert.equal(fs.readFileSync(path.join(docs, 'characters', `${c}.txt`), 'utf8').replace(/\r/g, ''), Draw.bare(c));
   assert.equal(Draw.sheet([looks.base('quill')]).subarray(1, 4).toString(), 'PNG');
+});
+test('the preview shows each design in both styles, at the same moments, on light and on dark', () => {
+  const size = 40, open = (list) => { // the picture, back as pixels
+    const b = Draw.both(list, 1), w = b.readUInt32BE(16), h = b.readUInt32BE(20), raw = zlib.inflateSync(b.subarray(41, 41 + b.readUInt32BE(33)));
+    const at = (x, y) => [...raw.subarray(y * (w * 4 + 1) + 1 + x * 4, y * (w * 4 + 1) + 5 + x * 4)].join();
+    return { w, h, cell: (style, i, j) => { const x0 = style * (size * 5 + 4) + i * size, c = []; for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) c.push(at(x0 + x, j * size + y)); return c; } };
+  };
+  const look = (character, d) => ({ character, kind: 'project', ...Designs.check(d) }), list = AIS.map((c) => look(c, design())), a = open(list);
+  assert.deepEqual([a.w, a.h], [404, size * list.length]);
+  const back = [['233,228,218,255', '35,40,43,255'], ['255,255,255,255', '31,30,29,255']];
+  for (const style of [0, 1]) list.forEach((_, j) => {
+    const cells = [0, 1, 2, 3, 4].map((i) => a.cell(style, i, j));
+    cells.forEach((c, i) => { const wall = back[style][i > 2 ? 1 : 0], drawn = c.filter((p) => p !== wall).length; assert.ok(c.includes(wall) && drawn > 200 && drawn < 1500, `${style} ${j} ${i}: ${drawn}`); });
+    assert.notDeepEqual(cells[0], cells[1], 'a tool with frames moves');
+    assert.equal(new Set(cells.map(String)).size, 5, 'each moment looks different');
+  });
+  // each piece can be seen in both: without it, or with another one, the picture changes
+  for (const change of [{ hat: 'cap' }, { tool: 'book' }, { color: 'blue' }]) { const b = open([look('echo', design(change))]), j = AIS.indexOf('echo'); for (const style of [0, 1]) assert.notDeepEqual(b.cell(style, 0, 0), a.cell(style, 0, j), JSON.stringify(change)); }
+});
+test('the pen without a browser: fills, holes, thick lines, turns and transparency', () => {
+  const W = 20, draw = (f) => { const px = new Map(), pen = new Pen({ w: W, h: W, blend: (x, y, r, g, b, a) => px.set(`${x},${y}`, [r, g, b, Math.round(a * 100) / 100]) }); f(pen); return px; }, sum = (px) => [...px.values()].reduce((n, p) => n + p[3], 0);
+  const box = draw((p) => { p.fillStyle = '#102030'; p.fill(new Path2D('M2 2L10 2L10 10L2 10Z')); });
+  assert.equal(box.size, 64); assert.deepEqual(box.get('2,2'), [16, 32, 48, 1]);
+  assert.equal(draw((p) => p.fill(new Path2D('M2 2L10 2L10 10L2 10ZM4 4L4 8L8 8L8 4Z'))).size, 48, 'the other way around is a hole');
+  assert.equal(draw((p) => p.fill(new Path2D('M2 2L10 2L10 10L2 10ZM4 4L8 4L8 8L4 8Z'))).size, 64, 'the same way is not');
+  const line = draw((p) => { p.lineWidth = 2; p.stroke(new Path2D('M4 10L16 10')); });
+  assert.ok(Math.abs(sum(line) - 27) < 1, 'its length by its width, and two round ends'); assert.ok(Math.max(...[...line.values()].map((p) => p[3])) <= 1);
+  const disc = draw((p) => { p.translate(10, 10); p.rotate(1); p.scale(2, 2); p.globalAlpha = 0.5; p.fill(new Path2D('M0 -4C2.2 -4 4 -2.2 4 0C4 2.2 2.2 4 0 4C-2.2 4 -4 2.2 -4 0C-4 -2.2 -2.2 -4 0 -4Z')); });
+  assert.ok(Math.abs(sum(disc) - Math.PI * 32) < 3); assert.equal(disc.get('10,10')[3], 0.5);
+  draw((p) => { p.fill(new Path2D('M-50 -50L90 -50L90 90L-50 90Z')); p.save(); p.scale(3, 3); p.restore(); assert.deepEqual(p.m, [1, 0, 0, 1, 0, 0]); });
 });
 test('under the title of a loose chat there is only its AI', () => {
   const whoText = vm.runInNewContext(`(${/function whoText\(c\) \{[\s\S]*?\n  \}/.exec(read('app.js').replace(/\r/g, ''))[0]})`);

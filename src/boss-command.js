@@ -39,7 +39,7 @@ function designs() {
   const chief = B.current();
   try { if (chief && list.length) require('./reminder.js').told(chief, list.map((p) => p.key)); } catch { /* it would be told twice */ }
   const { PANEL: design } = require('./design-command.js');
-  return list.length ? `\n\nCharacters: ${list.length} project${list.length === 1 ? ' has' : 's have'} no design yet. Give each one a character that fits what it is about. Start with:\n\n  ${design}` : '';
+  return list.length ? `\n\nCharacters: ${list.length} project${list.length === 1 ? ' has' : 's have'} no design yet. Give each one a character that fits what it is about, and that is clear in the two styles of the panel. Start with:\n\n  ${design}` : '';
 }
 function print(messages) {
   console.log('Sent from the panel. It cannot approve permissions, deletions, payments or publishing: the person confirms those in this chat.');

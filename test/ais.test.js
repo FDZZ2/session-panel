@@ -183,7 +183,7 @@ for (const [ai, a] of Object.entries(AIS)) test(`the ${a.product} BOSS designs i
   assert.match(cli([]).out, /no design {2}garden[\s\S]*character-design\.md/);
   const mine = { project: 'garden', color: '#2f8f6b', hat: { palette: { a: '#ffffff' }, rows: ['aaaaaa', 'aaaaaa'] }, tool: 'book', room: 'house' };
   const file = path.join(c.d, 'designs.json'); fs.writeFileSync(file, JSON.stringify(mine));
-  assert.equal(cli(['preview', file]).code, 0);
+  const seen = cli(['preview', file]); assert.equal(seen.code, 0); assert.match(seen.out, /both styles/); assert.ok(fs.statSync(path.join(c.d, 'data', 'design-preview.png')).size > 1000);
   assert.match(cli(['save', file + 'x']).out, /cannot be read/);
   assert.notEqual(look('garden').color, '#2f8f6b', 'a preview saves nothing');
   assert.equal(cli(['save'], [mine]).code, 0);

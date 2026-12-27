@@ -22,7 +22,7 @@ If the panel is off, the hooks still save the state. If a hook fails, the chat g
 | `src/boss.js`, `src/boss-command.js` | Mailbox of the BOSS |
 | `src/usage.js` | Usage limits |
 | `src/update.js` | New versions of the panel |
-| `src/designs.js`, `src/design-command.js`, `src/draw.js` | Designed characters: checks, command and preview |
+| `src/designs.js`, `src/design-command.js`, `src/draw.js`, `src/pen.js` | Designed characters: checks, command and preview. `pen.js` draws the paper style without a browser |
 | `src/reminder.js` | The note for the BOSS about projects without a design |
 | `src/setup/desktop.js` | The icon on the desktop. It opens `panel app`: Edge or Chrome with `--app` |
 | `src/titles.js` | Titles of the Codex chats |
@@ -62,7 +62,7 @@ The page has a paper style, drawn by hand, and a pixel style, like an old video 
 
 - Both use the same page, the same data and the same places in the office (`Office.plan`). `Characters.paint` draws a character in the style of the moment.
 - In the paper style every line is drawn three times by a slightly shaky hand (`Ink.hand`), and the three take turns. The colors for a dark screen are in `ink.js` and `paper.css`.
-- Hats and tools are always data made of pixels, also the designed ones. `Trace` follows their edges and turns them into a drawing, so a design made for one style works in the other.
+- Hats and tools are always data made of pixels, also the designed ones. `Trace` follows their edges and turns them into a drawing, so a design made for one style works in the other. `design preview` shows both.
 - The rules of the paper style are all under `[data-style="paper"]`. After changing the pen or `tools/make-paper.js`, run `node tools/make-paper.js`.
 
 ## When one AI calls another

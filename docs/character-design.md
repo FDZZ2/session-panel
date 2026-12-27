@@ -11,7 +11,7 @@ A good design answers one question: **could the person guess the project without
 | ![Quill without a hat or a tool](characters/quill.png) | ![Echo without a hat or a tool](characters/echo.png) | ![Dew without a hat or a tool](characters/dew.png) |
 | [Pixel by pixel](characters/quill.txt) | [Pixel by pixel](characters/echo.txt) | [Pixel by pixel](characters/dew.txt) |
 
-This is what you dress. The panel also has a style drawn by hand, and turns the same design into a drawing by itself: you always design with pixels. Each character is 40 × 40 pixels. The text files have the same drawing with one letter for each color.
+This is what you dress. The panel also has a style drawn by hand, and turns the same design into a drawing by itself: you always design with pixels, once for both styles. Each character is 40 × 40 pixels. The text files have the same drawing with one letter for each color.
 
 **You can change:** the color of the body, the hat, the tool and the room.
 
@@ -78,7 +78,7 @@ Each row is a line of pixels. Each letter is a color of the `palette`; a dot is 
 ## Rules
 
 1. **One clear idea.** Choose the object that says the most about the project. One hat and one tool, no more.
-2. **It has to be read small.** On the panel it is about the size of a thumb. Big shapes, three or four colors, a light one above and a dark one below. No letters.
+2. **It has to be read small, and in both styles.** On the panel it is about the size of a thumb. The style drawn by hand rounds the corners and puts one line around the whole piece, so details of one pixel get lost. Big shapes, three or four colors, a light one above and a dark one below. No letters.
 3. **Contrast.** The hat and the tool must not have the color of the body.
 4. **All different.** Look at the other projects: do not repeat a color next to a similar one, or the same hat.
 5. **Original.** No logos, mascots, flags of a brand or characters of anybody.
@@ -90,11 +90,11 @@ Each row is a line of pixels. Each letter is a color of the `palette`; a dot is 
 
 ```sh
 node bin/panel.js design                         # the projects, and which ones have no design
-node bin/panel.js design preview designs.json  # an image; nothing is saved
+node bin/panel.js design preview designs.json  # an image, in both styles; nothing is saved
 node bin/panel.js design save designs.json     # one design, or a list: [ {...}, {...} ]
 ```
 
-Look at the preview before saving: at work, waiting, finished and asleep, on light and on dark. Check that the hat rests on the head, that the tool is understood without an explanation and that they are not alike.
+Look at the preview before saving. It has a row for each project, with the style made of pixels on the left and the one drawn by hand on the right. In each style: at work (two moments), waiting, finished and asleep; the last two are on dark. Check **in both** that the hat rests on the head, that the hat and the tool are understood without an explanation and that the projects are not alike. If a piece is only clear in pixels, make its shapes bigger and simpler, and look again.
 
 A saved design does not change by itself. To change one because the person asks, add `--replace` to `save`. To go back to the automatic look: `node bin/panel.js design reset <project>`.
 

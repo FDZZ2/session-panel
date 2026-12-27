@@ -5,14 +5,16 @@ const path = require('path');
 const vm = require('vm');
 const zlib = require('zlib');
 const { PUBLIC } = require('./paths.js');
+const { Pen, Path2D } = require('./pen.js');
 
-let page = null;
-function characters() {
-  if (!page) {
-    page = vm.createContext({}); page.window = page;
-    for (const f of ['gear', 'echo', 'quill', 'dew', 'characters']) vm.runInContext(fs.readFileSync(path.join(PUBLIC, `${f}.js`), 'utf8'), page);
+const pages = {}, night = { matches: false };
+function characters(style = 'pixel') {
+  if (!pages[style]) {
+    const paper = style === 'paper', page = vm.createContext(paper ? { Path2D, matchMedia: () => night, Skin: { paper: () => true } } : {}); page.window = page;
+    for (const f of [...(paper ? ['ink', 'trace', 'cast'] : []), 'gear', 'echo', 'quill', 'dew', 'characters']) vm.runInContext(fs.readFileSync(path.join(PUBLIC, `${f}.js`), 'utf8'), page);
+    pages[style] = vm.runInContext('Characters', page);
   }
-  return vm.runInContext('Characters', page);
+  return pages[style];
 }
 function rgba(s) {
   if (/^#[0-9a-f]{6}$/i.test(s)) return [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)).concat(1);
@@ -57,12 +59,28 @@ function png(c) {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
 function one(look, state, frame, gesture = false) { const c = new Canvas(40, 40); characters().paint(c, look, state, frame, gesture); return c; }
+function inked(look, state, frame, dark, k) {
+  const c = new Canvas(40 * k, 40 * k), pen = new Pen(c);
+  pen.scale(k, k); night.matches = dark;
+  characters('paper').paint(pen, look, state, frame);
+  return c;
+}
 // One row for each look: at work (two moments), waiting for you, finished and asleep. On a light and on a dark background.
 const MOMENTS = [['working', 2], ['working', 10], ['waiting', 2], ['done', 2], ['idle', 2]];
 function sheet(looks, k = 4, moments = MOMENTS) {
   const c = new Canvas(40 * k * moments.length, 40 * k * looks.length, '#e9e4da');
   if (moments === MOMENTS) { c.fillStyle = '#23282b'; c.fillRect(40 * k * 3, 0, 40 * k * 2, c.h); }
   looks.forEach((look, j) => moments.forEach(([s, f], i) => c.paste(one(look, s, f), i * 40 * k, j * 40 * k, k)));
+  return png(c);
+}
+// The same moments in both styles, for the designs: first in pixels, then drawn by hand.
+function both(looks, k = 4) {
+  const side = 40 * k, half = side * MOMENTS.length, gap = 4 * k, c = new Canvas(half * 2 + gap, side * looks.length, '#808080');
+  [['#e9e4da', '#23282b'], ['#ffffff', '#1f1e1d']].forEach((back, n) => back.forEach((color, i) => { c.fillStyle = color; c.fillRect((half + gap) * n + (i ? side * 3 : 0), 0, side * (i ? 2 : 3), c.h); }));
+  looks.forEach((look, j) => MOMENTS.forEach(([s, f], i) => {
+    c.paste(one(look, s, f), i * side, j * side, k);
+    c.paste(inked(look, s, f, i > 2, k), half + gap + i * side, j * side, 1);
+  }));
   return png(c);
 }
 // The same drawing as text, one letter for each color, for an AI that cannot open images.
@@ -81,4 +99,4 @@ function bare(character) {
   }
   return `${[...names].map(([hex, n]) => `${n} ${hex}`).join('\n')}\n\n     ${'0123456789'.repeat(4)}\n${rows.map((r, y) => `${String(y).padStart(3)}  ${r}`).join('\n')}\n`;
 }
-module.exports = { sheet, bare };
+module.exports = { sheet, both, bare };

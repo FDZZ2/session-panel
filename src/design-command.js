@@ -51,7 +51,7 @@ To design the ones without a design:
 1. Read ${GUIDE}
 2. Think what each project is about, from its name and what you already know. Do not open private files for this. If you do not know, ask the person.
 3. See them first, without saving:   ${PANEL} preview designs.json
-4. Look at the image, correct it, and save:   ${PANEL} save designs.json`);
+4. Look at the image. It has each design in the two styles of the panel, pixels and drawn by hand. When it is clear in both, save:   ${PANEL} save designs.json`);
 }
 function run([order = 'list', ...rest]) {
   const file = rest.find((x) => !x.startsWith('--'));
@@ -60,8 +60,8 @@ function run([order = 'list', ...rest]) {
     if (order === 'preview') {
       const items = input(file);
       fs.mkdirSync(DATA, { recursive: true, mode: 0o700 });
-      fs.writeFileSync(PREVIEW, require('./draw.js').sheet(items.map(({ p, design }) => ({ character: p.character, kind: 'project', ...design }))), { mode: 0o600 });
-      return console.log(`Nothing is saved yet. Look at the image:\n${PREVIEW}\nRows: ${items.map(({ p }) => p.name).join(', ')}. Columns: working, working, waiting, finished, asleep.`);
+      fs.writeFileSync(PREVIEW, require('./draw.js').both(items.map(({ p, design }) => ({ character: p.character, kind: 'project', ...design }))), { mode: 0o600 });
+      return console.log(`Nothing is saved yet. Look at the image:\n${PREVIEW}\nRows: ${items.map(({ p }) => p.name).join(', ')}. The person chooses the style, so each one is there twice: made of pixels on the left, drawn by hand on the right.\nColumns, in each style: working, working, waiting, finished, asleep. The last two are on dark.\nBefore saving, check in both styles that the hat rests on the head and that the hat and the tool are understood. If one of them is only clear in pixels, make its shapes bigger and simpler.`);
     }
     if (order === 'save') {
       const items = input(file), done = items.filter(({ p }) => p.designed).map(({ p }) => p.name);
