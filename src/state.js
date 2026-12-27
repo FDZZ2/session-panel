@@ -41,8 +41,8 @@ function fromEvents(ev, now) {
       if (now - t < NO_SIGNAL) return { state: 'working', step: 'Background work still running', ts: t, helpers: true };
     }
     if (ev.error && ev.error.ts >= active && ev.error.ts >= ts(end)) {
-      if (ts(ev.seen) >= ev.error.ts) return { state: 'idle', step: ev.error.limit ? 'Stopped at the usage limit' : 'Stopped by an error', ts: ev.error.ts, dismissed: true };
-      return { state: 'waiting', ...(ev.error.limit ? { limit: true } : { error: true }), step: ev.error.limit ? 'Reached the usage limit' : 'Stopped by an error', ts: ev.error.ts };
+      if (ts(ev.seen) >= ev.error.ts) return { state: 'idle', step: ev.error.limit ? 'Stopped at the usage limit' : 'Stopped by an error', ts: ev.error.ts, dismissed: true, ...(ev.error.limit && !(ev.seen.dropped) ? { half: true } : {}) };
+      return { state: 'waiting', ...(ev.error.limit ? { limit: true, half: true } : { error: true }), step: ev.error.limit ? 'Reached the usage limit' : 'Stopped by an error', ts: ev.error.ts };
     }
     if (end) {
       const question = end.question || (ev.wrapup && ev.wrapup.question && ev.wrapup.ts >= ts(ev.turn));
@@ -95,7 +95,7 @@ function compute(ev, record, open, now) {
     if (now - r.ts > HIDE || (ev.exit && ev.exit.cleared)) return null;
     if (r.state === 'working' || r.midTask) r = { state: 'idle', step: 'Session closed', ts: r.ts };
   } else if (open === null && now - r.ts > HIDE) return null;
-  if (!open && r.state === 'waiting' && now - r.ts > STALE) r = { state: 'idle', step: r.step, ts: r.ts };
+  if (!open && r.state === 'waiting' && now - r.ts > STALE) r = { state: 'idle', step: r.step, ts: r.ts, ...(r.half ? { half: true } : {}) };
 
   if (r.state === 'working' && now - r.ts > NO_SIGNAL && !(record && record.state === 'busy')) r = { state: 'idle', step: SILENT, ts: r.ts };
   if (r.state === 'done' && now - r.ts > RESTS) r = { state: 'idle', step: 'Resting', ts: r.ts };
@@ -104,6 +104,7 @@ function compute(ev, record, open, now) {
   if (r.question) { out.question = true; if (now - r.ts > DEMOTE) out.demoted = true; }
   if (r.limit) out.limit = true;
   if (r.error) out.error = true;
+  if (r.half) out.half = true; // a spent limit stopped it, and it has not gone on (halfdone.js says when it can)
   if (r.dismissed) out.dismissed = true; // the person pressed "Got it" on what stopped it
   if (r.basic) out.basic = true; // no recent events: it only knows since when it works
   if (plan && r.state !== 'idle') {

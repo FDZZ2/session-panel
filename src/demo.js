@@ -43,6 +43,16 @@ function choose(data, source, id) { // the demo's BOSS, chosen the same way as a
 }
 function cleanEnv() { const e = { ...process.env }; for (const a of ADAPTERS) if (a.sessionEnv) delete e[a.sessionEnv]; return e; }
 
+// Two chats that a spent limit stopped: one can go on already, and the person already saw the other one.
+function halfDone(data, folder) {
+  const p = (n) => path.join(folder, n), base = (n, name, model) => ({ conversationId: `demo-antigravity-${n}`, rootConversationId: `demo-antigravity-${n}`, cwd: p(name), workspacePaths: [p(name)], modelName: model });
+  for (const b of [base(2, 'seed-library', 'gemini-4-neon-high'), base(3, 'tide-tables', 'claude-sonnet-5-6')]) {
+    for (const e of [{ hookEventName: 'PreInvocation', invocationNum: 0 }, { hookEventName: 'Stop', terminationReason: 'ERROR', error: 'Individual quota reached' }]) send(data, 'antigravity', { ...b, ...e });
+  }
+  const dir = path.join(data, 'sessions', 'antigravity', 'demo-antigravity-3'), { ts } = JSON.parse(fs.readFileSync(path.join(dir, 'error.json'), 'utf8'));
+  fs.writeFileSync(path.join(dir, 'seen.json'), JSON.stringify({ ts }));
+}
+
 // The local record that Claude Code keeps of each open chat, and a short talk with the BOSS.
 function extras(data) {
   const now = Date.now(), put = (file, o) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(o)); };
@@ -59,6 +69,7 @@ function run() {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'session-panel-demo-')), port = process.env.PANEL_PORT || '4748';
   console.log('Preparing invented chats...');
   scene(data, path.join(path.parse(ROOT).root, 'demo-projects'));
+  halfDone(data, path.join(path.parse(ROOT).root, 'demo-projects'));
   choose(data, 'claude', 'demo-boss');
   extras(data);
   const child = spawn(process.execPath, [path.join(ROOT, 'bin', 'panel.js'), 'serve'], { stdio: 'inherit', env: { ...cleanEnv(), PANEL_DATA: data, PANEL_PORT: port, PANEL_USAGE: 'demo', PANEL_UPDATES: '0', PANEL_CLAUDE_HOME: path.join(data, 'claude') } });
@@ -75,4 +86,4 @@ function run() {
   process.on('SIGTERM', () => child.kill());
   child.on('exit', () => { clearInterval(turns); fs.rmSync(data, { recursive: true, force: true }); process.exit(0); });
 }
-module.exports = { run, send, scene, choose, extras, cleanEnv, SECRET };
+module.exports = { run, send, scene, halfDone, choose, extras, cleanEnv, SECRET };

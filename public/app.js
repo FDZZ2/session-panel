@@ -6,7 +6,9 @@
   const ROBOT = Object.freeze({ character: 'robot', kind: 'base', room: 'plain' });
   const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
   const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-  const GROUPS = [['Needs you', ['waiting']], ['Working', ['working']], ['Free', ['done', 'idle']]];
+  const resting = (c) => c.state === 'done' || c.state === 'idle';
+  // A chat that a spent limit stopped asks for the person first. After that it waits in a list of its own.
+  const GROUPS = [['Needs you', (c) => c.state === 'waiting'], ['Working', (c) => c.state === 'working'], ['Left half done', (c) => resting(c) && c.half], ['Free', (c) => resting(c) && !c.half]];
   const $ = (id) => document.getElementById(id);
   const still = matchMedia('(prefers-reduced-motion: reduce)'), dark = matchMedia('(prefers-color-scheme: dark)');
   const stage = $('stage'), officeCanvas = $('office'), lists = $('lists'), notice = $('notice'), retry = $('retry');
@@ -36,12 +38,23 @@
     const h = Math.round(min / 60), d = Math.round(h / 24);
     return h < 24 ? `${h}${NBSP}h${NBSP}ago` : `${d}${NBSP}day${d === 1 ? '' : 's'}${NBSP}ago`;
   }
-  function resetText(ts) {
-    const d = new Date(ts), today = new Date(now()), days = Math.ceil((ts - now()) / 864e5);
-    const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, NBSP);
-    if (d.toDateString() === today.toDateString()) return `Resets ${time}`;
-    return days <= 7 ? `Resets ${DAYS[d.getDay()].slice(0, 3)} ${time}` : `Resets in ${days} days`;
+  const clock = (ts) => new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, NBSP);
+  const sameDay = (ts) => new Date(ts).toDateString() === new Date(now()).toDateString();
+  function dayText(ts) { // "3:00 PM", "Thu 3:00 PM" or "in 9 days"
+    const days = Math.ceil((ts - now()) / 864e5);
+    return sameDay(ts) ? clock(ts) : days <= 7 ? `${DAYS[new Date(ts).getDay()].slice(0, 3)} ${clock(ts)}` : `in ${days} days`;
   }
+  const resetText = (ts) => `Resets ${dayText(ts)}`;
+  // Whether a limit lasts at the pace of now. It is an estimate: the farther away, the less exact it is said.
+  function paceText(p) {
+    if (p.soon) return 'Too soon to tell the pace';
+    if (p.lasts) return 'Lasts until it resets';
+    const left = p.out - now(), step = left < 2 * 3600e3 ? 10 : 60, d = new Date(p.out);
+    if (left < 10 * 60e3) return 'About to run out';
+    if (left > 12 * 3600e3 && !sameDay(p.out)) return `Runs out around ${DAYS[d.getDay()]}`;
+    return `Runs out around ${clock(d.setMinutes(Math.floor(d.getMinutes() / step) * step, 0, 0))}`;
+  }
+  const halfText = (h) => (h.back ? 'The limit is back: you can go on with it' : h.until ? `Its limit returns ${dayText(h.until)}` : '');
   function whoText(c) {
     return c.name === c.project ? c.ai : [c.project, c.ai].filter(Boolean).join(' · '); // without a title, the project is already the name
   }
@@ -60,7 +73,8 @@
       return w.length === 1 ? [w[0].boss ? 'The BOSS' : w[0].name, 'needs you', others] : [`${word(w.length)} chats need you`, '', others];
     }
     if (k) return [`${word(k)} ${k === 1 ? 'chat is' : 'chats are'} on it`, '', data.hooks ? 'Nothing needs you right now' : ''];
-    return ['Everybody is free', '', 'Start something in any chat and its office lights up'];
+    const half = chats.filter((c) => c.half).length;
+    return ['Everybody is free', '', half ? `${word(half)} ${half === 1 ? 'chat was' : 'chats were'} left half done by a limit` : 'Start something in any chat and its office lights up'];
   }
   function spoken() {
     const w = inState('waiting');
@@ -73,7 +87,7 @@
   const REASONS = { slow: 'Took too long to answer. Trying again soon', cost: 'Stopped checking: it was using your limit' };
   function drawUsage() {
     const stale = (p) => !p.ts || now() - p.ts > STALE_MS;
-    const key = JSON.stringify([usage.map((p) => [p.provider, p.group, p.state, p.reason, p.state === 'ok' && stale(p), p.windows]), new Date(now()).toDateString()]);
+    const key = JSON.stringify([usage.map((p) => [p.provider, p.group, p.state, p.reason, p.state === 'ok' && stale(p), p.windows, (p.windows || []).map((w) => w.pace && paceText(w.pace))]), new Date(now()).toDateString()]);
     if (key === usageKey) return;
     usageKey = key;
     $('usage').hidden = !usage.length;
@@ -96,6 +110,7 @@
         const on = pct ? Math.max(1, Math.round(pct / 10)) : 0;
         for (let i = 0; i < 10; i++) cells.append(el('i', i < on ? 'on' : ''));
         m.append(row, cells);
+        if (known && w.pace && !stale(p)) m.append(el('p', `meter-pace${w.pace.out ? ' runs-out' : ''}`, paceText(w.pace)));
         box.append(m);
       }
       return box;
@@ -158,11 +173,11 @@
     v.setAttribute('aria-hidden', 'true');
     return { v, look, state, seed, ctx: v.getContext('2d') };
   }
-  function seenButton(c) {
-    const b = el('button', 'button', 'Got it');
+  function seenButton(c, label = 'Got it') {
+    const b = el('button', 'button', label);
     b.type = 'button';
     b.dataset.act = 'seen';
-    b.setAttribute('aria-label', `Got it: ${c.name}`);
+    b.setAttribute('aria-label', `${label}: ${c.name}`);
     b.addEventListener('click', async () => {
       if (b.getAttribute('aria-disabled') === 'true') return;
       b.setAttribute('aria-disabled', 'true');
@@ -172,7 +187,7 @@
         ok = r.ok || r.status === 409;
       } catch { /* offline */ }
       b.removeAttribute('aria-disabled');
-      setText(b, ok ? 'Got it' : 'Could not save, retry');
+      setText(b, ok ? label : 'Could not save, retry');
       if (ok) poll();
     });
     return b;
@@ -184,19 +199,29 @@
     p.append(el('b', '', c.caller.name || c.caller.ai));
     return [p];
   }
+  // The way into a chat, when the AI gives one.
+  function openButton(c) {
+    const a = el('a', 'button button-main', 'Open in Claude');
+    a.href = c.open; a.target = '_blank'; a.rel = 'noopener'; a.dataset.act = 'open';
+    a.setAttribute('aria-label', `Open in Claude: ${c.name}`);
+    return a;
+  }
   function buildCard(rec) {
-    const c = rec.chat, node = rec.node, resting = c.state === 'done' || c.state === 'idle';
+    const c = rec.chat, node = rec.node, rests = resting(c), half = c.half && halfText(c.half);
     rec.canvas = character(c.look, c.state, c.seed);
     rec.meta = el('p', 'card-meta');
-    const text = el('div', resting ? '' : 'card-text'), name = el('h3', '', c.name);
-    if (resting) {
-      text.append(name, el('p', '', whoText(c)), ...callerLine(c), rec.meta);
+    const text = el('div', rests ? '' : 'card-text'), name = el('h3', '', c.name);
+    const buttons = el('div', 'card-buttons'), halfLine = half ? [el('p', `card-half${c.half.back ? ' is-back' : ''}`, half)] : [];
+    if (OPEN_URL.test(c.open || '') && (c.state === 'waiting' || (rests && c.half))) buttons.append(openButton(c));
+    if (rests) {
+      text.append(name, el('p', '', whoText(c)), ...callerLine(c), ...halfLine, rec.meta);
+      if (c.half) { buttons.append(seenButton(c, 'Not needed')); text.append(buttons); }
       rec.room = null;
       node.className = 'rest';
       node.replaceChildren(rec.canvas.v, text);
       return;
     }
-    text.append(name, el('p', 'card-project', whoText(c)), ...callerLine(c), el('p', 'card-step', c.step));
+    text.append(name, el('p', 'card-project', whoText(c)), ...callerLine(c), el('p', 'card-step', c.step), ...halfLine);
     if (c.next) text.append(el('p', 'card-next', `Next: ${c.next}`));
     if (c.plan && c.plan.total > 0) {
       const bar = el('div', `card-plan${c.plan.total > 12 ? ' many' : ''}`);
@@ -206,13 +231,6 @@
       text.append(bar);
     }
     text.append(rec.meta);
-    const buttons = el('div', 'card-buttons');
-    if (OPEN_URL.test(c.open || '') && c.state === 'waiting') {
-      const a = el('a', 'button button-main', 'Open in Claude');
-      a.href = c.open; a.target = '_blank'; a.rel = 'noopener'; a.dataset.act = 'open';
-      a.setAttribute('aria-label', `Open in Claude: ${c.name}`);
-      buttons.append(a);
-    }
     if (c.question || c.limit || c.error) buttons.append(seenButton(c));
     if (buttons.childNodes.length) text.append(buttons);
     const room = el('div', 'card-room'), wall = el('canvas');
@@ -235,7 +253,7 @@
       cards.set(c.id, rec);
     }
     rec.chat = c;
-    const { model, ts, seed, ...rest } = c, key = JSON.stringify([rest, c.question || c.limit || c.error ? ts : 0]);
+    const { model, ts, seed, ...rest } = c, key = JSON.stringify([rest, c.question || c.limit || c.error || c.half ? ts : 0, c.half ? halfText(c.half) : '']);
     if (key !== rec.key) { rec.key = key; buildCard(rec); }
     rec.node.classList.toggle('picked', picked === c.id);
     setText(rec.meta, metaText(c));
@@ -258,11 +276,11 @@
     const focus = holder && { id: holder.dataset.id, act: active.dataset.act };
     for (const [id, rec] of cards) if (!chats.some((c) => c.id === id)) { rec.node.remove(); cards.delete(id); }
     for (const c of chats) cardOf(c);
-    const key = JSON.stringify([GROUPS.map(([, states]) => inState(...states).map((c) => c.id)), chats.length ? 0 : [data.hooks, data.tools]]);
+    const key = JSON.stringify([GROUPS.map(([, is]) => chats.filter(is).map((c) => c.id)), chats.length ? 0 : [data.hooks, data.tools]]);
     if (key !== listKey) {
       listKey = key;
-      const parts = GROUPS.map(([title, states]) => {
-        const list = inState(...states);
+      const parts = GROUPS.map(([title, is]) => {
+        const list = chats.filter(is);
         if (!list.length) return null;
         const box = el('section', 'list'), h = el('h2', '', title), ul = el('ul');
         h.append(el('span', '', list.length));
@@ -368,8 +386,8 @@
     $('title').parentNode.classList.toggle('is-long', title.length + end.length > 20);
     setText($('subtitle'), sub);
     setText($('sr-summary'), spoken());
-    const w = inState('waiting').length, k = inState('working').length, f = inState('done', 'idle').length;
-    $('counts').replaceChildren(...[[w, w === 1 ? 'needs you' : 'need you', 'hot'], [k, 'working'], [f, 'free']].filter(([n]) => n).map(([n, t, cls]) => {
+    const w = inState('waiting').length, k = inState('working').length, half = chats.filter((c) => resting(c) && c.half).length, f = inState('done', 'idle').length - half;
+    $('counts').replaceChildren(...[[w, w === 1 ? 'needs you' : 'need you', 'hot'], [k, 'working'], [half, 'half done'], [f, 'free']].filter(([n]) => n).map(([n, t, cls]) => {
       const s = el('span', cls);
       s.append(el('b', '', n), ` ${t}`);
       return s;

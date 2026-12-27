@@ -142,12 +142,14 @@ function bossInfo({ bossCard, bossRecord }) {
 
 // "Got it": stores the time of what was dismissed. Only for a chat that is still waiting on exactly that question, usage
 // limit or error; a permission cannot be dismissed. A chat that another AI called leaves the panel then.
+// A chat that a limit left half done stays in its own list; pressed there ("Not needed"), it goes to the free ones.
 function markSeen(id, ts) {
   if (typeof id !== 'string' || !/^[a-f0-9]{16}$/.test(id) || !Number.isSafeInteger(ts)) return 400;
   const s = sessions().cards.find((x) => x.id === id);
   if (!s) return 404;
-  if (!(s.question || s.limit || s.error) || s.ts !== ts) return 409;
-  writeJson(path.join(SESSIONS, s._key.source, s._key.id, 'seen.json'), { ts });
+  const waits = s.question || s.limit || s.error;
+  if (!(waits || s.half) || s.ts !== ts) return 409;
+  writeJson(path.join(SESSIONS, s._key.source, s._key.id, 'seen.json'), { ts, ...(waits ? {} : { dropped: true }) });
   return 200;
 }
 

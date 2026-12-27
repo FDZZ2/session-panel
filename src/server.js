@@ -9,6 +9,7 @@ const path = require('path');
 const { PUBLIC, ROOT } = require('./paths.js');
 const { allowed, fromPanel } = require('./access.js');
 const { usage } = require('./usage.js');
+const halfdone = require('./halfdone.js');
 const { sessions, noteDesigns, bossInfo, markSeen, connected, deleteOld } = require('./sessions.js');
 const boss = require('./boss.js');
 const { load } = require('./config.js');
@@ -28,9 +29,11 @@ const INVITE = `You are the BOSS of my Session Panel. Run this command and follo
 
 function overview() {
   const s = sessions(), info = bossInfo(s), ids = new Set([...(load().connected || []), ...connected().map((a) => a.id)]);
+  const limits = usage();
   noteDesigns(s);
+  halfdone.mark(s.cards, limits, Date.now());
   return {
-    app: 'session-panel', now: Date.now(), boot: BOOT, update: update.news(), pending: pending(), hooks: ids.size > 0, tools: [...ids].map(get).filter((a) => a && a.home).map((a) => a.product), usage: usage(),
+    app: 'session-panel', now: Date.now(), boot: BOOT, update: update.news(), pending: pending(), hooks: ids.size > 0, tools: [...ids].map(get).filter((a) => a && a.home).map((a) => a.product), usage: limits,
     sessions: s.cards.map(({ _key, ...c }) => c),
     boss: info ? { set: true, ...info, lastReply: boss.lastReply() } : { set: false, invite: INVITE },
   };

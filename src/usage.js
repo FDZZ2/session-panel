@@ -7,10 +7,11 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
-const { USAGE, SESSIONS } = require('./paths.js');
+const { USAGE, HISTORY, SESSIONS } = require('./paths.js');
 const { readJson, writeJson, list } = require('./files.js');
 const { find } = require('./programs.js');
 const { load } = require('./config.js');
+const { record, pace, keyOf } = require('./pace.js');
 
 const EVERY = 5 * 60e3, RETRY = [60e3, 2 * 60e3, 5 * 60e3];
 const SOON = 60e3;   // a source with `active` waits only this long when its chats moved, or when the person comes back to look
@@ -134,7 +135,7 @@ function lastActivity(id) {
 }
 
 function create(source, locate = find, start = run) {
-  let data = null, tried = 0, running = false, stopped = false, failures = 0, loaded = false, visited = 0, back = false;
+  let data = null, history = null, tried = 0, running = false, stopped = false, failures = 0, loaded = false, visited = 0, back = false;
   function ask(cmd) {
     running = true; tried = Date.now(); back = false;
     const finish = (text, slow) => {
@@ -145,6 +146,9 @@ function create(source, locate = find, start = run) {
       if (r.state === 'ok') {
         data = { state: 'ok', windows: r.windows, ts: Date.now() };
         try { writeJson(USAGE, { ...(readJson(USAGE) || {}), [source.id]: data }); } catch { /* the panel goes on */ }
+        // The pace needs the earlier answers: as they came, before visible() changes anything.
+        history = record(history, r.windows, data.ts);
+        try { writeJson(HISTORY, { ...(readJson(HISTORY) || {}), [source.id]: history }); } catch { /* the panel goes on */ }
       } else if (r.state === 'login' || !data || data.state !== 'ok') data = { state: r.state, reason: r.cost ? 'cost' : slow ? 'slow' : 'answer' };
       // If it only failed this time, the last good data stays with its time, and the page says how old it is.
     };
@@ -161,21 +165,26 @@ function create(source, locate = find, start = run) {
       loaded = true;
       const d = (readJson(USAGE) || {})[source.id];
       if (d && d.state === 'ok' && d.ts <= now && Array.isArray(d.windows)) { data = d; tried = d.ts; }
+      history = (readJson(HISTORY) || {})[source.id] || null;
     }
     if (!running && !stopped && now - tried > (RETRY[failures - 1] || (source.active && now - tried > SOON && (back || source.active() + SETTLE > tried) ? SOON : EVERY))) ask(cmd);
     if (!data) return [];
     if (!data.windows) return [{ provider: source.provider, ...data }];
     const groups = [...new Set(data.windows.map((w) => w.group).filter(Boolean))];
     return [undefined, ...groups].map((group) => ({ provider: source.provider, ...data, ...(group ? { group } : {}),
-      windows: visible(data.windows.filter((w) => w.group === group).map(({ group: _, ...w }) => w), source.basic, now) }));
+      windows: visible(data.windows.filter((w) => w.group === group).map(({ group: _, ...w }) => w), source.basic, now).map((w) => {
+        const p = pace((history || {})[keyOf({ ...w, group })], w, now);
+        return p ? { ...w, pace: p } : w;
+      }) }));
   };
 }
 const readers = SOURCES.map((s) => ({ id: s.id, read: create(s) }));
 
 // The demo has nobody's limits: these are invented, like its chats.
 function invented(now) {
-  const hour = 3600e3, one = (provider, hours, week, group) => ({ provider, ...(group ? { group } : {}), state: 'ok', ts: now, windows: [{ name: '5 hours', used: hours, resetsAt: STARTED + 2 * hour }, { name: 'Week', used: week, resetsAt: STARTED + 75 * hour }] });
-  return [one('Claude', 34, 52), one('ChatGPT', 12, 41), one('Gemini', 88, 63), one('Gemini', 21, 8, OTHERS)];
+  const hour = 3600e3, lasts = { lasts: true }, out = (h) => ({ out: STARTED + h * hour });
+  const one = (provider, [hours, a], [week, b], group) => ({ provider, ...(group ? { group } : {}), state: 'ok', ts: now, windows: [{ name: '5 hours', used: hours, resetsAt: STARTED + 2 * hour, ...(a ? { pace: a } : {}) }, { name: 'Week', used: week, resetsAt: STARTED + 75 * hour, ...(b ? { pace: b } : {}) }] });
+  return [one('Claude', [34, lasts], [72, out(43)]), one('ChatGPT', [12, lasts], [41, lasts]), one('Gemini', [88, out(0.7)], [63, lasts]), one('Gemini', [100], [48, lasts], OTHERS)];
 }
 const STARTED = Date.now();
 

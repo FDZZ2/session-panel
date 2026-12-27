@@ -34,7 +34,7 @@
 [data-style="paper"] .counts .hot { position: relative; isolation: isolate; padding: 0 8px; margin: 0 -4px 0 -8px; font-weight: 600; }
 [data-style="paper"] .counts .hot::before { position: absolute; inset: -3px 0; width: auto; height: auto; margin: 0; outline: 0; z-index: -1; background: var(--amber); mask: url("paper-marker.svg") center / 100% 100% no-repeat; }
 [data-style="paper"] .usage { gap: 10px 32px; }
-[data-style="paper"] .limits { gap: 4px 14px; }
+[data-style="paper"] .limits { gap: 8px 14px; }
 [data-style="paper"] .limits h2 { font: 500 1.0625rem/1.2 var(--font-display); }
 [data-style="paper"] .limits-group { margin-top: 2px; font: 400 .75rem/1.2 var(--font-body); }
 [data-style="paper"] .meter { font-size: .8125rem; font-variant-numeric: tabular-nums; }
@@ -43,6 +43,7 @@
 [data-style="paper"] .cells i { height: 11px; background: var(--faint); mask: url("paper-cell.svg") center / 100% 100% no-repeat; opacity: .55; }
 [data-style="paper"] .cells .on { background: var(--pencil); mask-image: url("paper-cell-on.svg"); opacity: 1; }
 [data-style="paper"] .is-high .on { background: var(--limit-red); }
+[data-style="paper"] .runs-out, [data-style="paper"] .is-back { font-weight: 600; }
 [data-style="paper"] .is-stale .on { background: var(--current); }
 [data-style="paper"] .settings-open { min-width: 44px; right: 18px; top: 10px; padding: 0 10px; border-color: transparent; color: var(--secondary); gap: 8px; }
 [data-style="paper"] .settings-icon { width: 22px; height: 22px; background: currentColor; mask: url("paper-gear.svg") center / contain no-repeat; }
@@ -84,7 +85,7 @@
 [data-style="paper"] .card.is-waiting .card-room { border-radius: 0 5px 5px 0; }
 [data-style="paper"] .card.picked { transform: none; outline: 0; background: var(--raise); }
 [data-style="paper"] .card h3 { font-size: 1.25rem; line-height: 1.2; text-wrap: balance; }
-[data-style="paper"] :is(.card-project, .card-meta, .card-next, .rest p) { font-size: .875rem; line-height: 1.4; }
+[data-style="paper"] :is(.card-project, .card-meta, .card-next, .card-half, .rest p) { font-size: .875rem; line-height: 1.4; }
 [data-style="paper"] .card-step { margin-top: 6px; font-size: 1rem; line-height: 1.35; font-weight: 500; }
 [data-style="paper"] .is-waiting .card-step { align-self: flex-start; position: relative; isolation: isolate; padding: 1px 8px; margin-left: -8px; }
 [data-style="paper"] .is-waiting .card-step::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--amber); mask: url("paper-marker.svg") center / 100% 100% no-repeat; }
@@ -146,6 +147,7 @@
 [data-style="paper"] .game-card-picture { flex: none; width: 104px; height: 104px; }
 [data-style="paper"] .game-card-title { font: 500 1.5rem/1.2 var(--font-display); }
 
+@media (min-width: 1100px) and (max-width: 1439px) { [data-style="paper"] .usage { column-gap: 18px; } }
 @media (max-width: 1099px) {
   [data-style="paper"] .bar { gap: 10px 16px; padding: 12px 16px 8px; }
   [data-style="paper"] .settings-open { padding: 0; }

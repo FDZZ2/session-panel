@@ -21,6 +21,8 @@ If the panel is off, the hooks still save the state. If a hook fails, the chat g
 | `src/looks.js` | Which character each chat gets |
 | `src/boss.js`, `src/boss-command.js` | Mailbox of the BOSS |
 | `src/usage.js` | Usage limits |
+| `src/pace.js` | Whether a limit lasts until it resets |
+| `src/halfdone.js` | When a chat that a limit stopped can go on |
 | `src/update.js` | New versions of the panel |
 | `src/designs.js`, `src/design-command.js`, `src/draw.js`, `src/pen.js` | Designed characters: checks, command and preview. `pen.js` draws the paper style without a browser |
 | `src/reminder.js` | The note for the BOSS about projects without a design |
@@ -99,6 +101,16 @@ Codex also skips each new hook until you trust it in `/hooks`. The panel asks Co
 At most every 5 minutes, and only while you look at the panel, it asks the AIs you connected: `claude -p "/usage"`, `agy usage`, and the `account/rateLimits/read` request of `codex app-server`. Antigravity is asked sooner, after 1 minute, when its chats have done something since the last answer (its hooks say so) and when you come back to the panel, so a limit that runs out shows soon. If an answer ever costs tokens, the panel stops asking until it is restarted. To turn this off, put `"usage": false` in `data/config.json`.
 
 When the week runs out, the 5 hours cannot be used either, so the panel shows them at 100 % until the week returns, whatever number their program gives. This goes for Claude, for Gemini, and apart for the Claude and GPT models of Antigravity.
+
+### Will it last?
+
+Under each limit the panel says whether it lasts until it resets at the pace of now, or about when it would run out. The pace is what was used in the last hour, for a limit of a few hours, or in the last 24 hours, for a longer one, so the night counts too. Without a reading that old it counts from the beginning of the period; if nobody looked for a while, from the last reading before that. It is an estimate: with less than 20 minutes of a 5-hour period, or less than a day of a week, it says that it is too soon to tell, and with data more than an hour old it says nothing.
+
+For this it keeps the time and the percentage of the last readings in `data/usage-history.json`, never more than what the pace needs (about 50 for each limit). It asks nothing more to the AIs.
+
+### Left half done
+
+A chat that a spent limit stopped shows when its limit returns, or that it is back already. The panel says so only with a reading that proves it, from after the chat stopped. **Got it** moves the chat from the ones that need you to **Left half done**. A chat that waited for 12 hours goes there by itself. It leaves that list when it works again, when you press **Not needed**, or after 7 days, like any other chat. For Antigravity the panel looks at the limit of the model of that chat.
 
 ## Updates
 

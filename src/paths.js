@@ -16,4 +16,5 @@ module.exports = {
   DESIGNS: path.join(DATA, 'designs.json'),
   CONFIG: path.join(DATA, 'config.json'),
   USAGE: path.join(DATA, 'usage.json'),
+  HISTORY: path.join(DATA, 'usage-history.json'),
 };

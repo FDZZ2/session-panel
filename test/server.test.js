@@ -7,7 +7,7 @@ const http = require('http');
 const os = require('os');
 const path = require('path');
 const { spawn, spawnSync } = require('child_process');
-const { send, scene, choose, extras, cleanEnv, SECRET } = require('../src/demo.js');
+const { send, scene, halfDone, choose, extras, cleanEnv, SECRET } = require('../src/demo.js');
 
 const PANEL = path.join(__dirname, '..', 'bin', 'panel.js'), PORT = 20000 + (process.pid % 20000);
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'panel-test-')), data = path.join(dir, 'data'), projects = path.join(dir, 'projects');
@@ -174,6 +174,20 @@ test('another AI can be the BOSS, and the characters follow it', async () => {
   assert.ok(o.sessions.filter((s) => s.ai === 'Claude').every((s) => s.look.kind === 'base'));
   assert.match(spawnSync(process.execPath, [PANEL, 'boss', 'release'], { encoding: 'utf8', env: { ...env, CODEX_THREAD_ID: 'demo-codex-1' } }).stdout, /no longer/);
   assert.equal((await cards()).boss.set, false);
+});
+
+test('a chat that a limit stopped is marked as half done, until the person says that it is not needed', async () => {
+  halfDone(data, projects);
+  const of = async (name) => (await cards()).sessions.find((s) => s.name === name), press = (s) => post('/api/seen', { id: s.id, ts: s.ts });
+  const see = (s) => [s.state, !!s.limit, s.half];
+  assert.deepEqual(see(await of('seed-library')), ['waiting', true, {}], 'without its limits, nothing is said of when it returns');
+  assert.deepEqual(see(await of('tide-tables')), ['idle', false, {}]);
+  assert.equal((await press(await of('seed-library'))).code, 200); // "Got it"
+  assert.deepEqual(see(await of('seed-library')), ['idle', false, {}]);
+  assert.equal((await press(await of('seed-library'))).code, 200); // "Not needed"
+  const last = await of('seed-library');
+  assert.deepEqual(see(last), ['idle', false, undefined]);
+  assert.equal((await press(last)).code, 409);
 });
 
 test('status and stop see this panel', () => {
