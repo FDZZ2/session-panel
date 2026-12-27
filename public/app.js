@@ -109,10 +109,11 @@
     $('update').hidden = !u || (!running && later === `${u.to}${u.failed ? ' failed' : ''}`);
     if (!u) return;
     setText($('update-text'), running || updating ? 'Updating the panel. It comes back by itself in a moment.'
+      : u.restart ? 'The new version is installed. Stop and start the panel to use it.'
       : u.failed ? 'The new version did not work, so the panel stays on the one it had.'
         : u.blocked ? 'There is a new version of the panel, but the files of this copy were changed, so it cannot update by itself.'
           : `There is a new version of the panel (${u.changes} ${u.changes === 1 ? 'change' : 'changes'}).`);
-    $('update-now').hidden = running || !!updating || !!u.failed || !!u.blocked;
+    $('update-now').hidden = running || !!updating || !!u.failed || !!u.blocked || !!u.restart;
     $('update-later').hidden = running || !!updating;
   }
   async function updateNow() {

@@ -80,6 +80,9 @@ test('the page can only accept the version that the panel found, and only once',
   assert.deepEqual(p.news(now), { to, running: true });
   over(1);
   assert.deepEqual(p.news(now), { to, failed: true }); assert.equal(p.press(to), 409);
+  const q = U.create(async () => ({ state: 'new', to, changes: 1 }), () => { const c = { on: (_n, f) => { over = f; return c; }, unref() {} }; return c; });
+  q.news(now); await soon(); q.press(to); over(0);
+  assert.deepEqual(q.news(now), { to, restart: true }, 'installed, but nobody restarted it: that is not a failure'); assert.equal(q.press(to), 409);
   answer = { state: 'offline' }; p.news(now + 31 * 60e3); await soon();
   assert.equal(p.news(now + 31 * 60e3).to, to, 'without a connection, what was known stays');
   answer = { state: 'new', to: 'c'.repeat(40), changes: 4, blocked: true }; p.news(now + 62 * 60e3); await soon();
@@ -94,6 +97,9 @@ test('the button updates the panel and restarts it, and a version that does not 
   const file = path.join(home, 'src', 'update.js'), code = fs.readFileSync(file, 'utf8');
   fs.writeFileSync(file, code.replace(`'${U.HOME}'`, () => JSON.stringify(home)));
   assert.notEqual(fs.readFileSync(file, 'utf8'), code);
+  // In this copy, a file makes the panel stop answering for 4 seconds, once.
+  const server = path.join(home, 'src', 'server.js');
+  fs.appendFileSync(server, "setInterval(() => { try { require('fs').unlinkSync(path.join(require('./paths.js').DATA, 'busy')); } catch { return; } require('./files.js').pause(4000); }, 20).unref();\n");
   commit(home, 'the panel'); clone();
   const env = { ...cleanEnv(), PANEL_DATA: data, PANEL_PORT: String(port), PANEL_USAGE: '0', PANEL_CLAUDE_HOME: path.join(dir, 'claude'), PANEL_HOME: dir };
   delete env.PANEL_UPDATES;
@@ -124,6 +130,17 @@ test('the button updates the panel and restarts it, and a version that does not 
   assert.equal((await ask('/hello.js')).code, 200);
   assert.equal(after.update, null);
 
+  // The panel is too busy to answer for a while, and its note is gone: it is still the one to restart.
+  put(home, 'public/hello.js', "'use strict'; // 2\n"); const second = commit(home, 'another good version');
+  spawnSync(process.execPath, [panel, 'stop'], { env });
+  await new Promise((done) => spawn(process.execPath, [panel, 'start', '--no-open'], { env, stdio: 'ignore' }).on('exit', done));
+  const calm = await until('it finds the second one', (o) => o.update && o.update.to === second);
+  fs.rmSync(path.join(data, `server-${port}.json`));
+  assert.equal((await ask('/api/update', { to: second })).code, 200);
+  fs.writeFileSync(path.join(data, 'busy'), '');
+  await until('it restarts although it was busy', (o) => o.boot !== calm.boot);
+  assert.equal(git(copy, 'rev-parse', 'HEAD'), second, log());
+
   put(home, 'src/server.js', "throw new Error('broken');\n"); const broken = commit(home, 'a broken version');
   spawnSync(process.execPath, [panel, 'stop'], { env }); // so that it looks again now
   await new Promise((done) => spawn(process.execPath, [panel, 'start', '--no-open'], { env, stdio: 'ignore' }).on('exit', done));
@@ -131,5 +148,5 @@ test('the button updates the panel and restarts it, and a version that does not 
   assert.equal((await ask('/api/update', { to: broken })).code, 200);
   const last = await until('it goes back', (o) => o.boot !== third.boot && o.update);
   assert.deepEqual(last.update, { to: broken, failed: true });
-  assert.equal(git(copy, 'rev-parse', 'HEAD'), good);
+  assert.equal(git(copy, 'rev-parse', 'HEAD'), second);
 });

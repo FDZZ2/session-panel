@@ -59,7 +59,7 @@ function openBrowser(own) {
   try { spawn(file, args, { detached: true, stdio: 'ignore' }).on('error', () => {}).unref(); } catch { /* the address is printed anyway */ }
 }
 // quiet: after an update. The panel was just stopped, and a slow computer gets more time before the new version is undone.
-async function start(own = false, quiet = false) {
+async function start(own = false, quiet = false, old = 0) {
   const now = quiet ? null : await ping();
   if (now && now.other) return fail(`Another program is using port ${PORT}. Choose another one with PANEL_PORT.`);
   if (!now) {
@@ -70,8 +70,8 @@ async function start(own = false, quiet = false) {
     let over = false; // it closed at once: no need to wait
     spawn(process.execPath, [__filename, 'serve'], { cwd: ROOT, detached: true, windowsHide: true, stdio: ['ignore', log, log] }).on('exit', () => { over = true; }).unref();
     let up = null;
-    for (let i = 0; i < (quiet ? 150 : 40) && !over && !(up && !up.other); i++) { pause(150); up = await ping(); }
-    if (!up || up.other) { fail(`It did not start. The reason may be in ${file}`); return false; }
+    for (let i = 0; i < (quiet ? 150 : 40) && !over && !(up && !up.other && up.pid !== old); i++) { pause(150); up = await ping(); }
+    if (!up || up.other || up.pid === old) { fail(`It did not start. The reason may be in ${file}`); return false; }
   }
   console.log(`${now ? 'It was already running' : 'Running'}: ${URL}`);
   if (!quiet && !flag('--no-open')) openBrowser(own);
@@ -82,10 +82,23 @@ async function stop() {
   if (!now || now.other) return console.log('It is not running.');
   // Only the process that answered as this panel and that this folder started.
   if (!saved || saved.pid !== now.pid) return fail('A panel is running, but it was started from another folder. Stop it from there.');
-  process.kill(now.pid);
-  for (let i = 0; i < 20 && alive(now.pid); i++) pause(100);
-  fs.rmSync(pidFile, { force: true });
+  end(now.pid);
   console.log('Stopped.');
+}
+function end(pid) {
+  process.kill(pid);
+  for (let i = 0; i < 50 && alive(pid); i++) pause(100);
+  fs.rmSync(pidFile, { force: true });
+}
+// The panel to restart after an update. The one that started this process is known for sure: it may be too busy to answer,
+// or its note may be missing. Any other one has to be the one this folder started, like in stop().
+async function mine() {
+  const parent = flag('--panel') ? Number(rest[rest.indexOf('--panel') + 1]) : 0;
+  if (parent && parent === process.ppid && alive(parent)) return parent;
+  let now = await ping();
+  for (let i = 0; i < 5 && now && now.other; i++) { pause(500); now = await ping(); }
+  const saved = readJson(pidFile);
+  return now && !now.other && saved && saved.pid === now.pid ? now.pid : 0;
 }
 // Also run by the server, with --to, when the person presses the button. This process keeps the old code in memory, so
 // it can go back if the new one does not start.
@@ -103,10 +116,10 @@ async function update() {
   }
   const from = await U.apply(to);
   if (!from) return fail('The new version could not be installed. Nothing was changed.');
-  const now = await ping(), saved = readJson(pidFile);
-  if (!now || now.other || !saved || saved.pid !== now.pid) return console.log('Updated. It will be used the next time the panel starts.');
-  await stop();
-  if (await start(false, true)) { U.failed(null); return console.log('Updated.'); }
+  const old = await mine();
+  try { if (!old) throw new Error(); end(old); } catch { return console.log('Updated. It will be used the next time the panel starts.'); }
+  console.log('Restarting with the new version.');
+  if (await start(false, true, old)) { U.failed(null); return console.log('Updated.'); }
   if (readJson(pidFile)) await stop();
   U.failed(to);
   if (await U.back(from)) await start(false, true);

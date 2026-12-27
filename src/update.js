@@ -55,10 +55,10 @@ const failed = (to) => { try { if (to) writeJson(NOTE, { failed: to }); else fs.
 function install(to) {
   fs.mkdirSync(DATA, { recursive: true, mode: 0o700 });
   const log = fs.openSync(path.join(DATA, 'panel.log'), 'a', 0o600);
-  try { return spawn(process.execPath, [path.join(ROOT, 'bin', 'panel.js'), 'update', '--to', to], { cwd: ROOT, detached: true, windowsHide: true, stdio: ['ignore', log, log] }); } finally { fs.closeSync(log); }
+  try { return spawn(process.execPath, [path.join(ROOT, 'bin', 'panel.js'), 'update', '--to', to, '--panel', String(process.pid)], { cwd: ROOT, detached: true, windowsHide: true, stdio: ['ignore', log, log] }); } finally { fs.closeSync(log); }
 }
 function create(check = look, start = install) {
-  let found = null, tried = 0, checking = false, running = false, broken = '';
+  let found = null, tried = 0, checking = false, running = false, broken = '', waiting = '';
   return {
     // Called on each visit: it looks only while someone looks at the panel, and at most every 30 minutes.
     news(now = Date.now()) {
@@ -67,6 +67,7 @@ function create(check = look, start = install) {
         checking = true; tried = now;
         check().then((r) => { if (r.state !== 'offline') found = r.state === 'new' ? r : null; }, () => {}).finally(() => { checking = false; });
       }
+      if (waiting) return { to: waiting, restart: true }; // installed, but this is still the old one
       if (!found) return null;
       const { to, changes, blocked } = found;
       if (running) return { to, running: true };
@@ -75,9 +76,9 @@ function create(check = look, start = install) {
     // The page can only say yes to the version that the panel itself found.
     press(to) {
       const n = this.news();
-      if (!n || n.to !== to || n.running || n.failed || n.blocked) return 409;
+      if (!n || n.to !== to || n.running || n.failed || n.blocked || n.restart) return 409;
       running = true;
-      const over = () => { if (running) { running = false; broken = to; } }; // still here: the panel was not restarted
+      const over = (code) => { if (!running) return; running = false; if (code === 0) waiting = to; else broken = to; }; // still here: the panel was not restarted
       try { start(to).on('error', over).on('exit', over).unref(); } catch { over(); }
       return 200;
     },
