@@ -5,7 +5,7 @@ You are helping a person install, use or change Session Panel. Speak their langu
 ## Install it
 
 1. Check `node --version` (20 or newer). If Node.js is missing, ask before installing it.
-2. The usual folder is `~/projects/panel` (on Windows, `C:\Users\<user>\projects\panel`). If it exists and holds something else, stop, say so and agree on another folder. Never overwrite it. Avoid paths with characters such as `$ % & ' "`.
+2. The usual folder is `%LOCALAPPDATA%\Programs\session-panel` on Windows, and `~/projects/panel` on macOS and Linux. If it exists and holds something else, stop, say so and agree on another folder. Never overwrite it. Avoid paths with characters such as `$ % & ' "`. On Windows, if `%LOCALAPPDATA%\Programs` does not exist, do not create it: what an app such as Claude creates in `AppData` stays in a private copy that nothing else sees. Use `C:\Users\<user>\session-panel` then. Do not use `Program Files`: the panel could not update itself there.
 3. Run `node bin/panel.js install --dry-run`. **Show the person the preview** and explain it: it adds hooks to the settings of each AI, and keeps everything else. It also puts an icon of the panel on the desktop; if they do not want it, add `--no-desktop`.
 4. One AI is enough. Do not suggest installing another one.
 5. Only after a clear yes, run `node bin/panel.js install --yes`. To connect only some, name them: `install claude codex --yes`. Never edit those settings by hand and never use `--yes` before they agree.

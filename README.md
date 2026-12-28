@@ -44,13 +44,22 @@ There are two ways. Both end the same, and nothing in your settings changes unti
 
 Open one of those tools and write:
 
-> Download https://github.com/FDZZ2/session-panel into `projects/panel` inside my home folder, read its AGENTS.md and install it for me.
+> Install https://github.com/FDZZ2/session-panel for me. First read its AGENTS.md: it says which folder to use.
 
 It shows you what it is going to change, waits for your yes and gives you the address of the panel. The instructions it follows are in [AGENTS.md](AGENTS.md).
 
 ### Install it yourself
 
-1. Download it. The usual place is `projects/panel` inside your home folder. If that folder already has something else, choose another one.
+1. Download it. If the folder already has something else, choose another one.
+
+   On Windows, in PowerShell. This is where Windows keeps the programs of one person, and it does not need an administrator:
+
+   ```powershell
+   git clone https://github.com/FDZZ2/session-panel "$env:LOCALAPPDATA\Programs\session-panel"
+   cd "$env:LOCALAPPDATA\Programs\session-panel"
+   ```
+
+   On macOS and Linux:
 
    ```sh
    git clone https://github.com/FDZZ2/session-panel ~/projects/panel
@@ -143,7 +152,8 @@ The first one also deletes the icon on the desktop. Then delete the folder. If y
 - **"Another program is using port 4747":** choose another port with `PANEL_PORT`.
 - **"This version of the panel needs one more step":** a new version listens to more things. Copy the command into a terminal, read what it adds and accept it. In Codex, also trust it in `/hooks`; trusting alone does not add what is missing. The notice goes away by itself when it is done, or for good with **Got it**. `node bin/panel.js status` still says what is missing.
 - **"The new version is installed. Stop and start the panel to use it":** the panel could not restart by itself. Run `node bin/panel.js stop` and then `start`.
-- **You moved the folder:** run `install` again so that the settings and the icon point to the new place.
+- **You want to move the folder:** stop the panel and close your AIs first. Move the whole folder, with `data` inside, and run `install` there again, so that the settings and the icon point to the new place. If the panel starts with your computer, also run `autostart on` again. In Codex, trust the hooks again in `/hooks`, and ask the BOSS to claim its place again.
+- **"Windows keeps a copy of the panel that only one app sees":** an app such as Claude downloaded it into a folder that did not exist yet, and Windows hid it from everything else. Delete the copy that the message names and download it again from PowerShell, as above.
 - **No usage bar:** the tool is not signed in, or it did not give a number. The panel never makes one up.
 
 ## License

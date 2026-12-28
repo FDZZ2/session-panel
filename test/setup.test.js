@@ -102,6 +102,16 @@ test('paths that a shell could misread are refused', () => {
   assert.equal(shellCommand('codex', { node: '/usr/bin/node', script: '/home/x/panel/hooks/event.js', win: false }), '/usr/bin/node /home/x/panel/hooks/event.js codex');
 });
 
+test('on Windows, a panel that only one app can see is not installed', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'panel-test-')), { hidden } = require('../src/programs.js'), env = { APPDATA: path.join(d, 'Roaming'), LOCALAPPDATA: path.join(d, 'Local') };
+  const root = path.join(d, 'Local', 'Programs', 'session-panel'), inside = path.join(d, 'Local', 'Packages', 'Some.App_abc123', 'LocalCache', 'Local', 'Programs', 'session-panel');
+  try {
+    fs.mkdirSync(path.join(d, 'Local', 'Packages', 'Some.App_abc123'), { recursive: true }); assert.equal(hidden(root, env), null);
+    fs.mkdirSync(path.join(inside, 'bin'), { recursive: true }); fs.writeFileSync(path.join(inside, 'bin', 'panel.js'), '');
+    assert.equal(hidden(root, env), inside); assert.equal(hidden(path.join(d, 'home', 'session-panel'), env), null); assert.equal(hidden(root, {}), null);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
 test('starting with the computer', (t) => {
   const s = setup(t), { entry } = require('../src/setup/autostart.js');
   assert.match(s.run('autostart', 'on').out, /Nothing was changed/);

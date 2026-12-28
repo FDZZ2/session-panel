@@ -5,7 +5,8 @@ const path = require('path');
 const { CHANGES } = require('./hooks.js');
 const Desktop = require('./desktop.js');
 const { get } = require('../adapters/index.js');
-const { find } = require('../programs.js');
+const { ROOT } = require('../paths.js');
+const { find, hidden } = require('../programs.js');
 const config = require('../config.js');
 
 const FILES = {
@@ -81,6 +82,8 @@ function remember(added, removed) {
 
 // wanted: ids to change (empty = the ones found). ask: async (question) => boolean. Returns true if all went well.
 async function run({ remove = false, wanted = [], dryRun = false, desktop = true, ask, print = console.log }) {
+  const copy = !remove && hidden(ROOT);
+  if (copy) { print(`Windows keeps a copy of the panel that only one app sees, so nothing was changed. The copy is here:\n${copy}\nDelete it, and download the panel again from PowerShell or into the folder session-panel of your home folder.`); return false; }
   const ids = wanted.length ? wanted : IDS.filter((id) => (remove ? exists(FILES[id]()) : detected(id)));
   if (!ids.length) { print(remove ? 'There is nothing to remove.' : 'No AI was found on this computer. One is enough: install Claude Code, Codex or Antigravity and run this again. If yours is already there, name it: install codex'); return remove; }
   const changes = [];

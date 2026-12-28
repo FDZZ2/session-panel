@@ -28,16 +28,18 @@ function codexApp() {
 }
 // On Windows, what somebody installs from inside the Claude app stays in a private copy of AppData that only that app
 // sees. A panel started from the desktop or at sign-in has to look there too. Returns the same folder in those copies.
-function privateCopies(dir, env) {
+function privateCopies(dir, env, app = /^Claude_\w+$/) {
   if (!env.LOCALAPPDATA) return [];
   const packages = path.join(env.LOCALAPPDATA, 'Packages');
   for (const [base, name] of [[env.APPDATA, 'Roaming'], [env.LOCALAPPDATA, 'Local']]) {
     const rest = base ? path.relative(base, dir) : '..';
     if (rest.startsWith('..') || path.isAbsolute(rest)) continue;
-    return list(packages).filter((p) => /^Claude_\w+$/.test(p)).map((p) => path.join(packages, p, 'LocalCache', name, rest));
+    return list(packages).filter((p) => app.test(p)).map((p) => path.join(packages, p, 'LocalCache', name, rest));
   }
   return [];
 }
+// The panel itself can end up in one of those copies, of any app, if that app downloaded it. The icon and the other AIs would not find it.
+const hidden = (root, env = process.env) => privateCopies(root, env, /./).find((d) => isFile(path.join(d, 'bin', 'panel.js'))) || null;
 function find(name, env = process.env) {
   const dirs = (env.PATH || env.Path || '').split(path.delimiter).filter((d) => path.isAbsolute(d));
   if (!env.PANEL_ONLY_PATH) dirs.push(path.join(os.homedir(), '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin');
@@ -61,4 +63,4 @@ function find(name, env = process.env) {
   const inApp = name === 'codex' && !env.PANEL_ONLY_PATH ? codexApp() : null;
   return inApp ? { file: inApp, args: [] } : null;
 }
-module.exports = { find };
+module.exports = { find, hidden };
