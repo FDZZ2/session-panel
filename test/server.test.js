@@ -125,6 +125,24 @@ test('files: only the ones in public, with a strict policy', async () => {
   }
 });
 
+test('the commands that the page gives work when pasted in any terminal, from any folder', async () => {
+  const page = await ask('/offline.html'), text = /<code>(.+)<\/code>/.exec(page.text)[1].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  assert.equal(page.code, 200); assert.equal(text, `node "${PANEL}" start`); assert.ok(!page.text.includes('{{'));
+  const shells = process.platform === 'win32' ? [['cmd.exe', '/d', '/s', '/c'], ['powershell.exe', '-NoProfile', '-Command']] : [['sh', '-c']];
+  for (const [sh, ...args] of shells) {
+    const r = spawnSync(sh, [...args, sh === 'cmd.exe' ? `"${text} --no-open"` : `${text} --no-open`], { cwd: os.tmpdir(), encoding: 'utf8', windowsVerbatimArguments: sh === 'cmd.exe', env });
+    assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /already running/, sh);
+  }
+  const sw = await ask('/sw.js'); assert.match(sw.text, /'panel-off-[0-9a-f]{8}'/); assert.ok(sw.text.includes("'/offline-copy.js'"));
+  const { fingerprint } = require('../src/access.js'), config = path.join(data, 'config.json'), before = fs.existsSync(config) ? fs.readFileSync(config, 'utf8') : null;
+  try { // the phone: the same page and list, without the folder of the computer
+    fs.writeFileSync(config, JSON.stringify({ ...JSON.parse(before || '{}'), owner: fingerprint('a@b.c') }));
+    const headers = { Host: 'my-pc.tail1.ts.net', 'Tailscale-User-Login': 'a@b.c' }, away = await ask('/offline.html', { headers });
+    assert.equal(away.code, 200); assert.ok(!away.text.includes(PANEL)); assert.match(away.text, /in the folder of the panel/); assert.ok(!away.text.includes('{{'));
+    assert.notEqual((await ask('/sw.js', { headers })).text, sw.text);
+  } finally { if (before === null) fs.rmSync(config, { force: true }); else fs.writeFileSync(config, before); }
+});
+
 test('the server only listens on this computer', async () => {
   const other = Object.values(os.networkInterfaces()).flat().find((i) => i.family === 'IPv4' && !i.internal);
   if (!other) return;

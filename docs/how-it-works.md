@@ -8,7 +8,7 @@ your chat  →  hook (hooks/event.js)  →  data/sessions  →  server (127.0.0.
 2. `src/state.js` turns those files into a state: working, waiting, done or idle.
 3. The server gives that to the page, which draws the characters.
 
-If the panel is off, the hooks still save the state. If a hook fails, the chat goes on.
+If the panel is off, the hooks still save the state, and the page that the browser kept says how to start it, with the whole path of the command. A visit from the phone does not get that path. If a hook fails, the chat goes on.
 
 ## Where things are
 

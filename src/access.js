@@ -17,10 +17,13 @@ function allowed(req) {
   return PRIVATE.test(host) && !!owner && account !== undefined && fingerprint(account) === owner;
 }
 
+// Is this visit from the computer itself, not from the phone? Only there it makes sense to say where the panel is.
+const here = (req) => LOCAL.test(req.headers.host || '');
+
 // Only the panel's own page may send something: same origin as the Host, which was already checked.
 function fromPanel(req) {
   const origin = /^https?:\/\/([^/]+)$/i.exec(req.headers.origin || ''), site = req.headers['sec-fetch-site'];
   return !!origin && origin[1].toLowerCase() === String(req.headers.host).toLowerCase() && (!site || site === 'same-origin')
     && /^application\/json\b/i.test(req.headers['content-type'] || '');
 }
-module.exports = { allowed, fromPanel, fingerprint };
+module.exports = { allowed, here, fromPanel, fingerprint };

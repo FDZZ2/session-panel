@@ -52,7 +52,8 @@ test('after moving the folder and installing again, nothing is lost and it still
   assert.match(panel(old, 'stop').out, /Stopped/);
   const files = () => fs.readdirSync(path.join(fs.existsSync(moved) ? moved : old, 'data'), { recursive: true }).filter((f) => !/server-|panel\.log|open-panel/.test(f)).sort();
   const had = files(), config = read(path.join(old, 'data', 'config.json')), designs = read(path.join(old, 'data', 'designs.json'));
-  fs.renameSync(old, moved);
+  // Windows lets go of the folder of a program a moment after it closes, and until then it refuses to move any of it.
+  for (const end = Date.now() + 15e3; ; await new Promise((r) => setTimeout(r, 200))) try { fs.renameSync(old, moved); break; } catch (e) { if (!/^(EBUSY|EPERM|EACCES)$/.test(e.code) || Date.now() > end) throw e; }
   assert.deepEqual(files(), had); assert.equal(read(path.join(moved, 'data', 'config.json')), config); assert.equal(read(path.join(moved, 'data', 'designs.json')), designs);
 
   assert.equal(panel(moved, 'install', 'claude', 'codex', '--yes').code, 0); assert.equal(panel(moved, 'autostart', 'on', '--yes').code, 0);

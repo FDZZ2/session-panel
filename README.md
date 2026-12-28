@@ -110,6 +110,8 @@ Press **Choose your BOSS** in the panel, copy the text and paste it in the chat 
 
 ## Commands
 
+Run them in a terminal, inside the folder of the panel. From any other folder, write the whole path: `node "C:\Users\<user>\AppData\Local\Programs\session-panel\bin\panel.js" start`. When the panel is off, its page gives you that command ready to copy.
+
 | Command | What it does |
 |---|---|
 | `node bin/panel.js start` / `stop` / `status` | Start it, stop it, or see how it is |

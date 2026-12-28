@@ -128,7 +128,7 @@ canvas { display: block; image-rendering: pixelated; }
 .empty h2 { margin-bottom: 8px; }
 .empty p { color: var(--secondary); }
 .install { margin-top: 16px; }
-.empty code { display: block; margin: 12px 0; padding: 12px; overflow-x: auto; border-radius: 8px; background: var(--bg); color: var(--ink); font: .875rem/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.empty code { display: block; margin: 12px 0; padding: 12px; white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 8px; background: var(--bg); color: var(--ink); font: .875rem/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 
 /* Narrow screens: one column, and the page scrolls */
 @media (max-width: 1099px) {

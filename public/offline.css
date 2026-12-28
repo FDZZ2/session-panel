@@ -7,9 +7,10 @@ img { border-radius: 16px; }
 [data-style="paper"] .is-pixel, [data-style="pixel"] .is-paper { display: none; }
 h1 { margin: 16px 0 8px; font: 600 32px/1.15 system-ui, sans-serif; }
 p { margin: 0 0 12px; color: var(--soft); }
-pre { margin: 0 0 24px; padding: 12px 16px; border-radius: 8px; background: var(--code); overflow-x: auto; }
-a { display: inline-block; padding: 10px 16px; border: 2px solid var(--line); border-radius: 8px; color: inherit; font-weight: 600; text-decoration: none; }
-a:focus-visible { outline: 3px solid #ffb524; outline-offset: 2px; }
+pre { margin: 0 0 24px; padding: 12px 16px; border-radius: 8px; background: var(--code); white-space: pre-wrap; overflow-wrap: anywhere; }
+a, button { display: inline-block; margin: 0 8px 8px 0; padding: 10px 16px; border: 2px solid var(--line); border-radius: 8px; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+[hidden] { display: none; }
+a:focus-visible, button:focus-visible { outline: 3px solid #ffb524; outline-offset: 2px; }
 
 @font-face { font-family: Newsreader; src: url("/newsreader.woff2") format("woff2"); font-weight: 400 600; font-display: swap; }
 @font-face { font-family: "Instrument Sans"; src: url("/instrument-sans.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
@@ -17,5 +18,5 @@ a:focus-visible { outline: 3px solid #ffb524; outline-offset: 2px; }
 @media (prefers-color-scheme: dark) { [data-style="paper"] { --paper: #1f1e1d; --ink: #eceae5; --soft: #b5b1a9; --line: rgba(236, 234, 229, .24); --code: #292826; } }
 [data-style="paper"] body { font-family: "Instrument Sans", system-ui, sans-serif; }
 [data-style="paper"] h1 { font: 500 34px/1.15 Newsreader, Georgia, serif; }
-[data-style="paper"] a { border-width: 1px; border-radius: 10px; }
-[data-style="paper"] a:focus-visible { outline-color: #2b5fa6; }
+[data-style="paper"] a, [data-style="paper"] button { border-width: 1px; border-radius: 10px; }
+[data-style="paper"] a:focus-visible, [data-style="paper"] button:focus-visible { outline-color: #2b5fa6; }

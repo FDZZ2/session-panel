@@ -266,7 +266,8 @@
     if (data.hooks) {
       box.append(el('h2', '', 'No chats yet'), el('p', '', `Start a chat in ${(data.tools || []).join(' or ') || 'your AI'} and its character shows up here.`));
     } else {
-      box.append(el('h2', '', 'Connect your first AI'), el('p', '', 'One is enough: Claude Code, Codex or Antigravity. Run this in the folder of the panel:'), el('code', '', 'node bin/panel.js install'));
+      box.append(el('h2', '', 'Connect your first AI'), el('p', '', `One is enough: Claude Code, Codex or Antigravity. ${data.connect ? 'Paste this in a terminal:' : 'Open the panel on your computer to see how.'}`));
+      if (data.connect) box.append(el('code', '', data.connect));
     }
     return box;
   }
@@ -276,7 +277,7 @@
     const focus = holder && { id: holder.dataset.id, act: active.dataset.act };
     for (const [id, rec] of cards) if (!chats.some((c) => c.id === id)) { rec.node.remove(); cards.delete(id); }
     for (const c of chats) cardOf(c);
-    const key = JSON.stringify([GROUPS.map(([, is]) => chats.filter(is).map((c) => c.id)), chats.length ? 0 : [data.hooks, data.tools]]);
+    const key = JSON.stringify([GROUPS.map(([, is]) => chats.filter(is).map((c) => c.id)), chats.length ? 0 : [data.hooks, data.tools, data.connect]]);
     if (key !== listKey) {
       listKey = key;
       const parts = GROUPS.map(([title, is]) => {

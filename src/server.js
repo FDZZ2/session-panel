@@ -5,9 +5,10 @@
 // receives and can never approve a permission.
 const http = require('http');
 const fs = require('fs');
+const { createHash } = require('crypto');
 const path = require('path');
 const { PUBLIC, ROOT } = require('./paths.js');
-const { allowed, fromPanel } = require('./access.js');
+const { allowed, here, fromPanel } = require('./access.js');
 const { usage } = require('./usage.js');
 const halfdone = require('./halfdone.js');
 const { sessions, noteDesigns, bossInfo, markSeen, connected, deleteOld } = require('./sessions.js');
@@ -24,16 +25,27 @@ const HEADERS = {
   'Content-Security-Policy': "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cross-Origin-Resource-Policy': 'same-origin', 'Cache-Control': 'no-store',
 };
-const COMMAND = `node "${path.join(ROOT, 'bin', 'panel.js')}" boss claim`;
+// With the whole path, so that it works in any terminal and from any folder. It means the same in CMD, PowerShell and sh.
+const command = (what) => `node "${path.join(ROOT, 'bin', 'panel.js')}" ${what}`;
+const COMMAND = command('boss claim');
 const INVITE = `You are the BOSS of my Session Panel. Run this command and follow what it prints: ${COMMAND}`;
 
-function overview() {
+// The page that the browser keeps for when the panel is off. A visit from the phone does not get the folder.
+const html = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+function offPage(local) {
+  const [how, what] = local ? ['Open Session Panel from your desktop, or paste this in a terminal:', command('start')] : ['Start it on your computer, in the folder of the panel:', 'node bin/panel.js start'];
+  return fs.readFileSync(path.join(PUBLIC, 'offline.html'), 'utf8').replace('{{how}}', () => how).replace('{{command}}', () => html(what));
+}
+// The browser keeps that page until this file changes, so its name follows what the page says: after moving the panel, it is kept again.
+const worker = (local) => fs.readFileSync(path.join(PUBLIC, 'sw.js'), 'utf8').replace('{{version}}', createHash('sha256').update(offPage(local)).digest('hex').slice(0, 8));
+
+function overview(local = false) {
   const s = sessions(), info = bossInfo(s), ids = new Set([...(load().connected || []), ...connected().map((a) => a.id)]);
   const limits = usage();
   noteDesigns(s);
   halfdone.mark(s.cards, limits, Date.now());
   return {
-    app: 'session-panel', now: Date.now(), boot: BOOT, update: update.news(), pending: pending(), hooks: ids.size > 0, tools: [...ids].map(get).filter((a) => a && a.home).map((a) => a.product), usage: limits,
+    app: 'session-panel', now: Date.now(), boot: BOOT, update: update.news(), pending: pending(), hooks: ids.size > 0, ...(local && !ids.size ? { connect: command('install') } : {}), tools: [...ids].map(get).filter((a) => a && a.home).map((a) => a.product), usage: limits,
     sessions: s.cards.map(({ _key, ...c }) => c),
     boss: info ? { set: true, ...info, lastReply: boss.lastReply() } : { set: false, invite: INVITE },
   };
@@ -79,7 +91,7 @@ const server = http.createServer((req, res) => {
       });
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return reply(405, 'text/plain', 'Read only');
-    if (route === '/api/sessions') return json(200, overview());
+    if (route === '/api/sessions') return json(200, overview(here(req)));
     if (route === '/api/boss') return json(200, bossChat());
     if (route === '/api/ping') return json(200, { app: 'session-panel', pid: process.pid });
     if (route.startsWith('/api/boss/file/')) {
@@ -92,6 +104,8 @@ const server = http.createServer((req, res) => {
     }
     const file = route === '/' ? 'index.html' : route.slice(1);
     if (!/^[a-z][a-z0-9-]*\.[a-z0-9]+$/.test(file)) return reply(404, 'text/plain', 'Not found');
+    if (file === 'offline.html') return reply(200, 'text/html', offPage(here(req)));
+    if (file === 'sw.js') return reply(200, 'text/javascript', worker(here(req)));
     return reply(200, TYPES[path.extname(file)] || 'application/octet-stream', fs.readFileSync(path.join(PUBLIC, file)));
   } catch (e) {
     return reply(e.code === 'ENOENT' ? 404 : 500, 'text/plain', 'It did not work');

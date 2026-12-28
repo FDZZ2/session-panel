@@ -1,7 +1,7 @@
 'use strict';
 // Lets the panel open as an app. It only keeps the "panel is off" page, with its icons and letters.
 // It never stores /api answers or the page itself, so old chats can never look like current ones.
-const CACHE = 'panel-off-2', FILES = ['/offline.html', '/offline.css', '/offline.js', '/icon.svg', '/icon-paper.svg', '/newsreader.woff2', '/instrument-sans.woff2'];
+const CACHE = 'panel-off-{{version}}', FILES = ['/offline.html', '/offline.css', '/offline.js', '/offline-copy.js', '/icon.svg', '/icon-paper.svg', '/newsreader.woff2', '/instrument-sans.woff2'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {

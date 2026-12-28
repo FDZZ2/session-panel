@@ -74,6 +74,8 @@ test('another AI can be added later without installing again', (t) => {
 test('without any AI, it says how to begin', (t) => {
   const c = computer(t), o = c.see();
   assert.deepEqual([o.hooks, o.tools, o.sessions, o.usage, o.boss.set], [false, [], [], [], false]);
+  assert.equal(o.connect, undefined, 'the phone does not get the folder');
+  assert.match(c.node(['-e', `console.log(require(${JSON.stringify(path.join(ROOT, 'src', 'server.js'))}).overview(true).connect)`]).out, /^node ".+panel\.js" install$/m);
   assert.match(c.panel('install', '--yes').out, /One is enough/);
 });
 

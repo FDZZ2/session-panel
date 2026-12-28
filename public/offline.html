@@ -6,6 +6,7 @@
 <title>Session Panel is off</title>
 <link rel="icon" href="/icon-paper.svg" type="image/svg+xml">
 <script src="/offline.js"></script>
+<script src="/offline-copy.js" defer></script>
 <link rel="stylesheet" href="/offline.css">
 </head>
 <body>
@@ -13,9 +14,10 @@
   <img class="is-paper" src="/icon-paper.svg" width="96" height="96" alt="">
   <img class="is-pixel" src="/icon.svg" width="96" height="96" alt="">
   <h1>The panel is off</h1>
-  <p>Start it on your computer, in the folder of the panel:</p>
-  <pre><code>node bin/panel.js start</code></pre>
+  <p>{{how}}</p>
+  <pre><code>{{command}}</code></pre>
   <a href="/">Try again</a>
+  <button type="button" id="copy" hidden>Copy command</button>
 </main>
 </body>
 </html>
