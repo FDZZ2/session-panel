@@ -13,6 +13,7 @@ const { ADAPTERS, get } = require('./adapters/index.js');
 const { load } = require('./config.js');
 const looks = require('./looks.js');
 const boss = require('./boss.js');
+const bossDeleted = require('./boss-chat.js').create();
 const reminder = require('./reminder.js');
 const { keyOf } = require('./designs.js');
 const { FOLDER } = require('./usage.js');
@@ -55,14 +56,18 @@ function mainCharacter() {
   return a ? a.character : null;
 }
 
-// Returns { cards, bossCard, bossRecord }. Each card also carries _key (source and id), which the server removes.
+// Returns { cards, bossCard, bossRecord, bossGone }, the last one when the chat of the BOSS was deleted. Each card also carries _key (source and id), which the server removes.
 // quiet: without asking for titles, for when nobody is looking.
 function sessions(now = Date.now(), quiet = false) {
   const cards = [], main = mainCharacter(), chief = boss.current(), records = new Map(), order = new Map();
+  let bossGone = false;
   for (const a of ADAPTERS) {
     const rec = a.records ? a.records() : new Map();
     records.set(a.id, rec);
     const ids = new Set([...list(path.join(SESSIONS, a.id)).filter((d) => SID.test(d)), ...[...rec.keys()].filter((d) => SID.test(d))]);
+    if (chief && chief.source === a.id) {
+      bossGone = bossDeleted(a, chief, { open: rec.has(chief.id), last: Math.max(0, ...Object.values(eventsOf(a.id, chief.id)).map((e) => e.ts)), others: () => [...ids].filter((d) => d !== chief.id) }, now);
+    }
     const asked = [];
     for (const id of ids) {
       const record = rec.get(id) || null, ev = eventsOf(a.id, id);
@@ -73,7 +78,7 @@ function sessions(now = Date.now(), quiet = false) {
       const isBoss = !!chief && chief.source === a.id && chief.id === id;
       const open = record ? true : a.records && rec.size ? false : closed(ev) ? false : null;
       const s = compute(ev, record, open, now);
-      if (!s || (!record && a.deleted && gone(a, id, ev, now))) continue;
+      if (!s || (isBoss && bossGone) || (!record && a.deleted && gone(a, id, ev, now))) continue;
             const title = (record && record.name) || (Object.values(ev).sort((x, y) => y.ts - x.ts).find((e) => e.name) || {}).name;
       const caller = (!isBoss && ev.origin && ev.origin.caller) || null;
       if (caller) { handed(s); if (s.dismissed || leaves(s, now)) continue; }
@@ -102,7 +107,7 @@ function sessions(now = Date.now(), quiet = false) {
   // A fixed place, never by activity: the BOSS's project first, then by project name and by chat; loose chats go last.
   cards.sort((a, b) => order.get(a.project) - order.get(b.project) || !a.project - !b.project || a.project.localeCompare(b.project) || (a.id < b.id ? -1 : 1));
   const bossCard = cards.find((c) => c.boss) || null;
-  return { cards, bossCard, bossRecord: chief ? records.get(chief.source).get(chief.id) || null : null };
+  return { cards, bossCard, bossRecord: chief ? (records.get(chief.source) || new Map()).get(chief.id) || null : null, bossGone };
 }
 // A chat that another AI started has nobody in front of it: it cannot wait for the person, only finish.
 function handed(s) {
@@ -127,10 +132,10 @@ function noteDesigns({ cards } = sessions(Date.now(), true)) {
 function projects() { const character = mainCharacter(); return sessions().cards.filter((c) => c._key.root).map((c) => ({ root: c._key.root, name: c._key.project, character })); }
 function closed(ev) { return !!ev.exit && Object.entries(ev).every(([k, e]) => k === 'exit' || k === 'seen' || k === 'record' || e.ts <= ev.exit.ts); }
 
-// What the BOSS is waiting for. It is answered in its own chat, never from the panel.
-function bossInfo({ bossCard, bossRecord }) {
+// What the BOSS is waiting for. It is answered in its own chat, never from the panel. null: nobody is the BOSS, or its chat was deleted.
+function bossInfo({ bossCard, bossRecord, bossGone }) {
   const chief = boss.current();
-  if (!chief || !get(chief.source)) return null;
+  if (!chief || bossGone || !get(chief.source)) return null;
   const a = get(chief.source), w = bossCard && bossCard.state === 'waiting' ? bossCard : null;
   return {
     look: looks.boss(a.character), ai: a.name, wakes: a.wakes, waits: w ? w.step : null,

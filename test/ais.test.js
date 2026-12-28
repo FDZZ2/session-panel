@@ -176,6 +176,56 @@ test('a chat whose file was seen goes away as soon as it is deleted, not when it
     fs.rmSync(j(day, one)); fs.renameSync(j(day, two), j(old, two)); fs.rmSync(j(db, five)); out.push(see(), see()); console.log(out.join(' '))`]);
   assert.equal(r.out.trim(), 'p1,p2,p4,p5 p2,p4 p2,p4');
 });
+// Where each AI keeps the file of a chat.
+const FILE = {
+  claude: (n) => ['claude', 'projects', '-garden', `${ID(n)}.jsonl`], codex: (n) => ['codex', 'sessions', '2026', '01', '31', `rollout-2026-01-31T10-00-00-${ID(n)}.jsonl`],
+  antigravity: (n) => ['gemini', 'antigravity', 'conversations', `${ID(n)}.db`],
+};
+// Runs steps in one panel, with a clock that the test moves. see(seconds) says what the page would get then.
+const steps = (c, body) => {
+  const r = c.node(['-e', `const fs = require('fs'), start = Date.now(); let at = 0; Date.now = () => start + at * 1000;
+    const { overview } = require(${JSON.stringify(path.join(ROOT, 'src', 'server.js'))}), out = [];
+    const see = (s) => { at = s; const { boss: b, sessions } = overview(); out.push(b.set ? 'boss' : b.deleted && /boss claim$/.test(b.invite) ? 'deleted' : 'none'); return sessions; };
+    ${body}; console.log(out.join())`]);
+  return r.out.trim();
+};
+for (const [ai, a] of Object.entries(AIS)) {
+  const setup = (t) => {
+    const c = computer(t, ai), file = (n) => path.join(c.d, ...FILE[ai](n)), put = (n) => { fs.mkdirSync(path.dirname(file(n)), { recursive: true }); fs.writeFileSync(file(n), ''); };
+    return { c, put, file: (n) => JSON.stringify(file(n)), claim: (n) => assert.equal(c.node([PANEL, 'boss', 'claim'], { [a.env]: ID(n) }).code, 0) };
+  };
+  test(`${a.product}: the BOSS is over when its chat is deleted, not when it is closed, and the page gets the message for a new one`, (t) => {
+    const { c, put, file, claim } = setup(t);
+    c.chat(ai, ID(1), 'garden'); put(1); claim(1); // it is the only chat of this AI
+    assert.equal(steps(c, `see(0); see(3600); see(5 * 864e2); fs.rmSync(${file(1)}); see(5 * 864e2 + 1); see(5 * 864e2 + 5); const s = see(5 * 864e2 + 12); if (s.length) out.push('still there'); see(5 * 864e2 + 600)`),
+      'boss,boss,boss,boss,boss,deleted,deleted');
+    assert.equal(steps(c, `see(0); see(11); fs.writeFileSync(${file(1)}, ''); see(60); see(120)`), 'boss,deleted,boss,boss', 'deleted with the panel off; and back, if its file is back');
+    fs.rmSync(JSON.parse(file(1)));
+    c.chat(ai, ID(2), 'garden'); put(2); claim(2);
+    assert.equal(steps(c, 'see(0); see(60)'), 'boss,boss', 'the new one');
+  });
+  test(`${a.product}: with any doubt, the BOSS stays`, (t) => {
+    const { c, put, file, claim } = setup(t), session = path.join(c.d, 'data', 'boss', 'session.json');
+    c.chat(ai, ID(1), 'garden'); put(1); claim(1); c.chat(ai, ID(2), 'recipes'); put(2);
+    const moved = JSON.stringify(path.join(c.d, 'moved')), root = JSON.stringify(path.join(c.d, FILE[ai](1)[0]));
+    assert.equal(steps(c, `see(0); fs.renameSync(${file(1)}, ${moved}); see(5); fs.renameSync(${moved}, ${file(1)}); see(12); see(60)`), 'boss,boss,boss,boss', 'only being moved');
+    assert.equal(steps(c, `see(0); fs.renameSync(${root}, ${moved}); see(60); see(120); fs.renameSync(${moved}, ${root}); see(180)`), 'boss,boss,boss,boss', 'the whole folder is away');
+    const saved = JSON.parse(fs.readFileSync(session, 'utf8'));
+    fs.writeFileSync(session, JSON.stringify({ ...saved, home: path.join(c.d, 'another') })); fs.rmSync(JSON.parse(file(1)));
+    assert.equal(steps(c, 'see(0); see(3600)'), 'boss,boss', 'its chats are in another folder');
+    // Chosen with a version that did not note where the chat is.
+    fs.writeFileSync(session, JSON.stringify({ source: ai, id: ID(1), ts: saved.ts }));
+    assert.equal(steps(c, 'see(0); see(60); see(300); see(320)'), 'boss,boss,boss,deleted', 'not while it may have just begun');
+    fs.rmSync(JSON.parse(file(2))); put(3);
+    assert.equal(steps(c, 'see(300); see(320)'), 'boss,boss', 'no known chat has its file there');
+  });
+}
+test('Codex: an archived BOSS is still the BOSS', (t) => {
+  const c = computer(t, 'codex'), from = path.join(c.d, ...FILE.codex(1)), to = path.join(c.d, 'codex', 'archived_sessions', path.basename(from));
+  for (const f of [from, to]) fs.mkdirSync(path.dirname(f), { recursive: true });
+  c.chat('codex', ID(1), 'garden'); fs.writeFileSync(from, ''); assert.equal(c.node([PANEL, 'boss', 'claim'], { CODEX_THREAD_ID: ID(1) }).code, 0);
+  assert.equal(steps(c, `see(0); fs.renameSync(${JSON.stringify(from)}, ${JSON.stringify(to)}); see(60); see(120); fs.rmSync(${JSON.stringify(to)}); see(180); see(200)`), 'boss,boss,boss,boss,deleted');
+});
 for (const [ai, a] of Object.entries(AIS)) test(`the ${a.product} BOSS designs its projects, and nothing changes by itself`, (t) => {
   const c = computer(t, ai); c.panel('install', '--yes');
   c.chat(ai, 'chat-one', 'garden'); c.chat(ai, 'chat-two', 'recipes');

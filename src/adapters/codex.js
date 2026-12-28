@@ -68,12 +68,13 @@ function chatFiles() {
   return found;
 }
 // true or false; null if it cannot know. `recent`: the chat has just done something, so its file may be about to appear.
-function deleted(id, recent = false, now = Date.now()) {
+// `seen`: its file was there before, so a folder without any chat says that it was the last one.
+function deleted(id, recent = false, now = Date.now(), seen = false) {
   if (!UUID.test(id)) return null;
   const key = id.toLowerCase(), known = index && indexedHome === home() && index.get(key);
   if (known && fs.existsSync(known)) return false;
   // Look again if its file has just moved or gone; otherwise, only from time to time.
   if (known || indexedHome !== home() || now - indexed > (recent ? SOON : EVERY)) { index = chatFiles(); indexed = now; indexedHome = home(); }
-  return index && index.size ? !index.has(key) : null;
+  return index && (index.size || seen) ? !index.has(key) : null;
 }
 module.exports = { id: 'codex', name: 'ChatGPT', product: 'Codex', character: 'echo', sessionEnv: 'CODEX_THREAD_ID', wakes: false, home, read, deleted, note: noteFor('UserPromptSubmit') };

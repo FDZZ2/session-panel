@@ -6,6 +6,7 @@ const { ROOT } = require('./paths.js');
 const { readJson, writeJson, alive, pause } = require('./files.js');
 const { ADAPTERS, get } = require('./adapters/index.js');
 const B = require('./boss.js');
+const { born } = require('./boss-chat.js');
 
 const end = (text, code = 0) => { console.log(text); process.exit(code); };
 const PANEL = `node "${path.join(ROOT, 'bin', 'panel.js')}" boss`;
@@ -57,7 +58,7 @@ function run([order, ...rest]) {
   if (!me) return end('This has to be run by the AI inside a chat, and that AI must be connected first (panel install).', 1);
   const a = get(me.source);
   if (order === 'claim') {
-    const before = B.claim(me.source, me.id);
+    const before = B.claim(me.source, me.id, born(a, me.id));
     return end(`${before ? 'It replaces the previous BOSS.\n' : ''}${instructions(a)}`);
   }
   const chief = B.current();

@@ -29,9 +29,10 @@ function deleteOld(now = Date.now()) {
   for (const [dir, re] of [[MESSAGES, /^(\d{13})-[a-f0-9]{8}\.json$/], [FILES, /^(\d{13})-[a-f0-9]{8}$/]])
     for (const f of list(dir)) { const m = re.exec(f); if (m && now - Number(m[1]) > DAYS * 864e5) fs.rmSync(path.join(dir, f), { force: true }); }
 }
-function claim(source, id) {
+// more: where its AI keeps that chat, to know later if it was deleted (boss-chat.js).
+function claim(source, id, more = {}) {
   const before = current();
-  writeJson(SESSION, { source, id, ts: Date.now() });
+  writeJson(SESSION, { ...more, source, id, ts: Date.now() });
   fs.rmSync(LISTENING, { force: true });
   return before && (before.id !== id || before.source !== source) ? before : null;
 }

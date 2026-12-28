@@ -20,6 +20,7 @@ If the panel is off, the hooks still save the state, and the page that the brows
 | `src/state.js`, `src/sessions.js` | From events to cards |
 | `src/looks.js` | Which character each chat gets |
 | `src/boss.js`, `src/boss-command.js` | Mailbox of the BOSS |
+| `src/boss-chat.js` | Whether the chat of the BOSS was deleted |
 | `src/usage.js` | Usage limits |
 | `src/pace.js` | Whether a limit lasts until it resets |
 | `src/halfdone.js` | When a chat that a limit stopped can go on |
@@ -57,6 +58,14 @@ The main AI is the BOSS's. Without a BOSS it is the only one you connected. Each
 The project of a chat is the folder where it began, and it does not change if the chat visits another one. Only a chat that began without a project can move, once: to the first project it goes to work in. Temporary folders and the internal ones of the AIs do not count. The folder comes from the hooks (`cwd`, and `workspacePaths` in Antigravity) and, in Claude Code, also from its list of open chats.
 
 When a new project has no design, the BOSS is told in its own chat, once for each project, the next time the person writes to it. The hook adds a short note next to that message (`additionalContext`, or `injectSteps` in Antigravity; `src/reminder.js`). It never starts an AI.
+
+## When the chat of the BOSS is deleted
+
+Claude Code, Codex and Antigravity keep one file for each chat. When the one of the BOSS is gone, the page says so and shows the message for a new BOSS. The panel only checks that the file exists; it never opens it. A chat that is closed, silent or archived keeps its file, so it is still the BOSS.
+
+A mistake would take the BOSS from the person, so with any doubt nothing changes: the panel must be looking in the folder where that chat lives (`boss claim` notes it), the file must have been there before, and it must still be missing 10 seconds later. Nothing is erased: the main AI, the characters and the messages stay, and if the file comes back, so does the BOSS. A message written meanwhile is refused.
+
+It depends on the AI really deleting the file. If it only hides the chat from its list, as Claude Code has done with chats that another chat started and Antigravity CLI on Windows when the file is in use, the panel cannot know. Gemini CLI and the other AIs are not checked.
 
 ## The two styles
 

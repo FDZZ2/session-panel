@@ -53,6 +53,10 @@
       <button id="open-boss" type="button" class="boss-open" aria-label="BOSS" hidden><canvas class="inked" width="40" height="40" aria-hidden="true"></canvas><span>BOSS</span></button>
       <div class="talk-body">
         <p id="talk-text" class="talk-text" aria-live="polite"></p>
+        <div id="talk-invite" class="talk-invite" hidden>
+          <code id="talk-code" class="command"></code>
+          <button id="talk-copy" type="button" class="button button-main">Copy message</button>
+        </div>
         <form id="talk-form" class="talk-form">
           <input id="talk-input" type="text" maxlength="4000" autocomplete="off" enterkeyhint="send" placeholder="Write a message" aria-label="Message for the BOSS">
           <button id="talk-send" type="submit" class="button button-main">Send</button>

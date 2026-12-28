@@ -107,6 +107,7 @@ Press **Choose your BOSS** in the panel, copy the text and paste it in the chat 
 - You can write to it from the panel and get answers and files back.
 - A message from the panel can never approve a permission. You do that in the chat itself.
 - To change it, do the same in another chat. There is only one BOSS.
+- If you delete its chat, the panel notices, says so and shows the text again for a new one. Closing or archiving the chat changes nothing.
 
 ## Commands
 

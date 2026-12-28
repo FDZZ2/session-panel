@@ -47,7 +47,7 @@ function overview(local = false) {
   return {
     app: 'session-panel', now: Date.now(), boot: BOOT, update: update.news(), pending: pending(), hooks: ids.size > 0, ...(local && !ids.size ? { connect: command('install') } : {}), tools: [...ids].map(get).filter((a) => a && a.home).map((a) => a.product), usage: limits,
     sessions: s.cards.map(({ _key, ...c }) => c),
-    boss: info ? { set: true, ...info, lastReply: boss.lastReply() } : { set: false, invite: INVITE },
+    boss: info ? { set: true, ...info, lastReply: boss.lastReply() } : { set: false, invite: INVITE, ...(s.bossGone ? { deleted: true } : {}) },
   };
 }
 function bossChat() {
@@ -86,7 +86,7 @@ const server = http.createServer((req, res) => {
       return readBody(req, toBoss ? 30000 : 200, (body) => {
         if (body === null) { reply(413, 'text/plain', 'Too large'); return req.destroy(); }
         let code = 400;
-        try { const d = JSON.parse(body) || {}; code = toBoss ? boss.fromPage(d.text) : req.url === '/api/update' ? update.press(d.to) : req.url === '/api/pending' ? pending.close(d.key) : markSeen(d.id, d.ts); } catch (e) { if (!(e instanceof SyntaxError)) code = 500; }
+        try { const d = JSON.parse(body) || {}; code = toBoss ? (sessions(Date.now(), true).bossGone ? 409 : boss.fromPage(d.text)) : req.url === '/api/update' ? update.press(d.to) : req.url === '/api/pending' ? pending.close(d.key) : markSeen(d.id, d.ts); } catch (e) { if (!(e instanceof SyntaxError)) code = 500; }
         json(code, { ok: code === 200 });
       });
     }

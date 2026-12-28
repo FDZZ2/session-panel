@@ -18,6 +18,8 @@ const Boss = (() => {
 
   const mqTouch = window.matchMedia('(pointer: coarse)');
   const mqDesktop = window.matchMedia('(min-width: 700px)');
+  const SETUP_TEXT = 'The BOSS is the chat you want to write to from here. Its AI also gives each of your projects its own character. Paste this in the chat you choose:';
+  const DELETED_TEXT = 'The chat of your BOSS was deleted. Paste this in the chat of the new one:';
   const mqReduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   let initialized = false;
@@ -48,8 +50,9 @@ const Boss = (() => {
   let waitingSeenBtn = null;
   let setupEl = null;
   let inviteEl = null;
+  let setupTextEl = null;
   let copyBtn = null;
-  let copyTimer = null;
+  const copyTimers = new Map();
   let bodyEl = null;
   let listEl = null;
   let emptyEl = null;
@@ -75,6 +78,7 @@ const Boss = (() => {
   let buttonLookKey = '';
   let dialogLookKey = '';
   let currentInvite = '';
+  let deleted = false; // there was a BOSS, and its chat was deleted
   let openUrl = null;
   let wakes = true;
   let seenData = null; // { id, ts, limit }
@@ -295,7 +299,8 @@ const Boss = (() => {
   function applyModeView() {
     if (!dialog) return;
     const isSetup = mode === 'setup';
-    if (titleEl) titleEl.textContent = isSetup ? 'Choose your BOSS' : 'BOSS';
+    if (titleEl) titleEl.textContent = isSetup ? (deleted ? 'Choose a new BOSS' : 'Choose your BOSS') : 'BOSS';
+    if (setupTextEl) setupTextEl.textContent = deleted ? DELETED_TEXT : SETUP_TEXT;
     if (statusEl) statusEl.hidden = isSetup;
     if (setupEl) setupEl.hidden = !isSetup;
     if (bodyEl) bodyEl.hidden = isSetup;
@@ -308,11 +313,6 @@ const Boss = (() => {
       if (openLinkWrap) openLinkWrap.hidden = true;
       if (inviteEl && inviteEl.value !== currentInvite) {
         inviteEl.value = currentInvite;
-        if (copyBtn) {
-          clearTimeout(copyTimer);
-          copyTimer = null;
-          copyBtn.textContent = 'Copy';
-        }
       }
     } else {
       updateWakeNote();
@@ -921,9 +921,9 @@ const Boss = (() => {
     }
   }
 
-  async function copyInvite() {
-    if (!inviteEl) return;
-    const text = inviteEl.value;
+  // select: what to do where the browser does not let a page copy.
+  async function copyInvite(button, select) {
+    const text = currentInvite, label = button.dataset.label || (button.dataset.label = button.textContent);
     let copied = false;
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
       try {
@@ -934,19 +934,10 @@ const Boss = (() => {
       }
     }
     if (copied) {
-      copyBtn.textContent = 'Copied';
-      clearTimeout(copyTimer);
-      copyTimer = setTimeout(() => {
-        copyTimer = null;
-        if (copyBtn) copyBtn.textContent = 'Copy';
-      }, 2000);
-    } else {
-      inviteEl.focus();
-      inviteEl.select();
-      if (typeof inviteEl.setSelectionRange === 'function') {
-        inviteEl.setSelectionRange(0, text.length);
-      }
-    }
+      button.textContent = 'Copied';
+      clearTimeout(copyTimers.get(button));
+      copyTimers.set(button, setTimeout(() => { button.textContent = label; }, 2000));
+    } else select();
   }
 
   /* Five quick taps on the character open the hidden game, on top of the messages. */
@@ -1103,11 +1094,7 @@ const Boss = (() => {
     // Setup view (when no BOSS is set yet)
     setupEl = el('div', 'boss-setup');
     setupEl.hidden = true;
-    const setupText = el(
-      'p',
-      'boss-setup-text',
-      'The BOSS is the chat you want to write to from here. Its AI also gives each of your projects its own character. Paste this in the chat you choose:'
-    );
+    setupTextEl = el('p', 'boss-setup-text', SETUP_TEXT);
     inviteEl = document.createElement('textarea');
     inviteEl.className = 'boss-invite';
     inviteEl.readOnly = true;
@@ -1115,8 +1102,8 @@ const Boss = (() => {
     inviteEl.setAttribute('aria-label', 'BOSS setup message');
     copyBtn = el('button', 'button boss-copy-btn', 'Copy');
     copyBtn.type = 'button';
-    copyBtn.addEventListener('click', copyInvite);
-    setupEl.append(setupText, inviteEl, copyBtn);
+    copyBtn.addEventListener('click', () => copyInvite(copyBtn, () => { inviteEl.focus(); inviteEl.select(); }));
+    setupEl.append(setupTextEl, inviteEl, copyBtn);
 
     // Connection notice, wake note, and waiting banner
     noticeEl = el('div', 'boss-notice', 'Cannot reach the panel.');
@@ -1264,7 +1251,12 @@ const Boss = (() => {
     const box = talk('talk'), was = box.hidden;
     box.hidden = mode === 'none';
     talk('talk-form').hidden = mode !== 'chat';
-    if (mode === 'setup') say('Choose the chat you want to write to from here');
+    const offer = mode === 'setup' && deleted;
+    talk('talk-invite').hidden = !offer;
+    talk('talk-text').classList.toggle('is-whole', offer);
+    if (offer && talk('talk-code').textContent !== currentInvite) talk('talk-code').textContent = currentInvite;
+    if (offer) say(DELETED_TEXT);
+    else if (mode === 'setup') say('Choose the chat you want to write to from here');
     else if (mode === 'chat') {
       if (waits) say(waitingMessage());
       else if (sentText) say(`You: ${sentText}`);
@@ -1287,7 +1279,8 @@ const Boss = (() => {
     }
   }
   function initTalk() {
-    const input = talk('talk-input'), button = talk('talk-send');
+    const input = talk('talk-input'), button = talk('talk-send'), copy = talk('talk-copy');
+    copy.addEventListener('click', () => copyInvite(copy, () => window.getSelection().selectAllChildren(talk('talk-code'))));
     talk('talk-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const text = input.value.trim();
@@ -1376,6 +1369,7 @@ const Boss = (() => {
       currentLook = ROBOT_LOOK;
       currentLookKey = lookKeyOf(ROBOT_LOOK);
       currentInvite = typeof bossData.invite === 'string' ? bossData.invite : '';
+      deleted = bossData.deleted === true;
       openUrl = null;
       wakes = true;
       forbidden = false;
@@ -1387,6 +1381,7 @@ const Boss = (() => {
         if (forbiddenEl) forbiddenEl.hidden = true;
         applyModeView();
         syncAnimation();
+        if (isOpen()) copyBtn.focus(); // what was being written to stays in the draft, for the next BOSS
       } else {
         applyModeView();
       }
