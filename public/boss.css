@@ -15,9 +15,10 @@
 /* Portrait of the BOSS in the office: opens the whole chat */
 .boss-open { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; min-width: 80px; padding: 0 0 4px; border: 0; border-radius: 8px; background: none; color: inherit; font: 400 1rem/1.1 var(--font-display); cursor: pointer; }
 .boss-open canvas { width: 80px; height: 80px; margin: -6px 0; image-rendering: pixelated; pointer-events: none; }
-.boss-open > span:not(.boss-dot) { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
-.boss-open .boss-dot { position: absolute; bottom: 8px; right: 4px; } /* next to the word, where no character reaches */
-@media (max-width: 1099px) { .boss-open { min-width: 56px; } .boss-open canvas { width: 80px; height: 80px; margin: -8px; } .boss-open .boss-dot { right: 0; } }
+/* The name of its chat, below the drawing: two lines at most. A long one makes the button wider and grows down, never over the drawing */
+.boss-open > span:not(.boss-dot) { position: relative; box-sizing: border-box; max-width: 156px; padding: 1px 14px 0; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-align: center; overflow-wrap: anywhere; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.boss-open .boss-dot { position: absolute; bottom: 8px; right: -7px; } /* next to the name, where no character and no letter reaches */
+@media (max-width: 1099px) { .boss-open { min-width: 56px; padding-bottom: 1px; } .boss-open canvas { width: 80px; height: 80px; margin: -8px; } .boss-open > span:not(.boss-dot) { max-width: 96px; padding-inline: 6px; font-size: .875rem; line-height: 1.15; } .boss-open .boss-dot { right: -9px; } }
 
 /* Unread reply dot */
 .boss-dot {

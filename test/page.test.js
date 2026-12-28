@@ -148,6 +148,16 @@ test('the drawing of the BOSS never covers its word, in both styles, on a comput
     }
   }
 });
+test('the name of the BOSS goes under its drawing, however long, and in the office it stays on the desk', () => {
+  const css = read('boss.css'), rule = /\.boss-open > span:not\(\.boss-dot\) \{([^}]*)\}/.exec(css)[1];
+  for (const x of ['-webkit-line-clamp: 2', 'overflow: hidden', 'overflow-wrap: anywhere', 'max-width: 156px']) assert.ok(rule.includes(x), x); // two lines, also for a name without spaces
+  assert.match(/\.boss-open \{([^}]*)\}/.exec(css)[1], /flex-direction: column/); assert.ok(!/margin-top: -|margin: -/.test(rule), 'it does not go up');
+  const nameOf = (data, c) => vm.runInNewContext(`(${/const nameOf = (.*?); \/\//.exec(read('app.js'))[1]})`, { data })(c);
+  assert.equal(nameOf({ boss: { name: 'Studio desk' } }, { boss: true, name: 'Studio desk' }), 'Studio desk');
+  for (const boss of [null, { set: false }, { name: '' }]) assert.equal(nameOf({ boss }, { boss: true, name: 'office' }), 'BOSS');
+  assert.equal(nameOf({ boss: { name: 'Studio desk' } }, { name: 'Recipe search' }), 'Recipe search');
+  assert.match(read('app.js'), /s\.chief\) label\.style\.maxWidth = `\$\{Math\.min\(160, 62 \* S\)\}px`/);
+});
 test('paper: the office and every room are drawn, by day and by night', () => {
   const Office = vm.runInContext('Office', pen), Paper = vm.runInContext('PaperOffice', pen);
   for (const room of [...looks.ROOMS, 'clock', 'plain', 'space', 'unknown']) for (const dark of [false, true]) { const s = sheet(); Paper.room(s.ctx.canvas, room, 0, dark); assert.ok(s.seen.length, room); }

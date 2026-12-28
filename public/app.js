@@ -27,6 +27,7 @@
   const setText = (n, text) => { if (n.textContent !== text) n.textContent = text; };
   const now = () => Date.now() + offset;
   const word = (n) => WORDS[n] || String(n);
+  const nameOf = (c) => (c.boss ? (data.boss && data.boss.name) || 'BOSS' : c.name); // the BOSS has the title of its chat, if it has one
   const inState = (...states) => chats.filter((c) => states.includes(c.state));
   const seedOf = (id) => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) % 997; return h; };
 
@@ -70,7 +71,7 @@
     }
     if (w.length) {
       const others = k ? `${word(k)} more ${k === 1 ? 'is' : 'are'} working on their own` : 'Nobody else is working';
-      return w.length === 1 ? [w[0].boss ? 'The BOSS' : w[0].name, 'needs you', others] : [`${word(w.length)} chats need you`, '', others];
+      return w.length === 1 ? [nameOf(w[0]) === 'BOSS' ? 'The BOSS' : nameOf(w[0]), 'needs you', others] : [`${word(w.length)} chats need you`, '', others];
     }
     if (k) return [`${word(k)} ${k === 1 ? 'chat is' : 'chats are'} on it`, '', data.hooks ? 'Nothing needs you right now' : ''];
     const half = chats.filter((c) => c.half).length;
@@ -317,7 +318,7 @@
     W = Math.ceil(r.width / S);
     H = Math.ceil(r.height / S);
     const foot = talk.hidden ? 20 : Math.round((r.bottom - talk.getBoundingClientRect().top) / S) + 12;
-    const people = chats.map(({ id, seed, name, look, state, step, boss, ts }) => ({ id, seed, name: boss ? 'BOSS' : name, look, state, step, boss: Boolean(boss), ...(state === 'done' || state === 'idle' ? { ts } : {}) }));
+    const people = chats.map(({ id, seed, name, look, state, step, boss, ts }) => ({ id, seed, name: nameOf({ name, boss }), look, state, step, boss: Boolean(boss), ...(state === 'done' || state === 'idle' ? { ts } : {}) }));
     const key = JSON.stringify([W, H, S, foot, people]);
     if (key === peopleKey) return;
     peopleKey = key;
@@ -335,6 +336,7 @@
       } else {
         label.textContent = c.name;
         if (s.room) label.style.maxWidth = `${s.room.w * S - 4}px`; else if (s.desk) label.style.maxWidth = `${38 * S}px`;
+        else if (s.chief) label.style.maxWidth = `${Math.min(160, 62 * S)}px`; // the name stays on its desk
       }
       label.style.left = `${(s.tag ? s.tag.x : s.x + 20 * k) * S}px`;
       label.style.top = `${(s.tag ? s.tag.y : asks ? s.y - 1 : s.y + 40) * S}px`;

@@ -75,6 +75,7 @@ const Boss = (() => {
   let mode = 'none'; // 'none' | 'setup' | 'chat'
   let currentLook = ROBOT_LOOK;
   let currentLookKey = '';
+  let chatName = 'BOSS'; // the title of its chat, if it has one
   let buttonLookKey = '';
   let dialogLookKey = '';
   let currentInvite = '';
@@ -167,7 +168,7 @@ const Boss = (() => {
       buttonRef.setAttribute('aria-label', 'Choose your BOSS');
       return;
     }
-    let label = 'BOSS';
+    let label = chatName === 'BOSS' ? 'BOSS' : `${chatName}, your BOSS`;
     if (waits) label += ', waiting for you';
     if (hasUnread) label += ', new messages';
     buttonRef.setAttribute('aria-label', label);
@@ -264,7 +265,8 @@ const Boss = (() => {
 
   function syncButtonVisual() {
     if (!buttonRef) return;
-    const label = mode === 'setup' ? 'Choose your BOSS' : 'BOSS';
+    const label = mode === 'setup' ? 'Choose your BOSS' : chatName;
+    buttonRef.title = mode === 'setup' ? '' : chatName; // whole, if it does not fit
     if (buttonLabelEl && buttonLabelEl.textContent !== label) {
       buttonLabelEl.textContent = label;
     }
@@ -299,7 +301,7 @@ const Boss = (() => {
   function applyModeView() {
     if (!dialog) return;
     const isSetup = mode === 'setup';
-    if (titleEl) titleEl.textContent = isSetup ? (deleted ? 'Choose a new BOSS' : 'Choose your BOSS') : 'BOSS';
+    if (titleEl) titleEl.textContent = isSetup ? (deleted ? 'Choose a new BOSS' : 'Choose your BOSS') : chatName;
     if (setupTextEl) setupTextEl.textContent = deleted ? DELETED_TEXT : SETUP_TEXT;
     if (statusEl) statusEl.hidden = isSetup;
     if (setupEl) setupEl.hidden = !isSetup;
@@ -1397,6 +1399,8 @@ const Boss = (() => {
     currentLook = nextLook;
     currentLookKey = nextKey;
     currentInvite = '';
+    chatName = bossData.name || 'BOSS';
+    if (titleEl.textContent !== chatName) titleEl.textContent = chatName;
     if ('open' in bossData) openUrl = bossData.open || null;
     if (typeof bossData.wakes === 'boolean') wakes = bossData.wakes;
 

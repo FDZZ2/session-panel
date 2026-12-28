@@ -327,6 +327,15 @@ test("Claude: its record moves a loose chat that was already saved, and it stays
   record(work('recipes')); assert.equal(c.see().sessions[0].project, 'garden');
   fs.rmSync(file); assert.equal(c.see().sessions[0].project, 'garden');
 });
+test('the BOSS has the name of its chat, and it is just the BOSS while that chat has none', (t) => {
+  const c = computer(t, 'claude', 'codex'), data = path.join(c.d, 'data'), write = (title) => send(data, 'claude', { ...AIS.claude.turn('chat-boss', path.join(c.d, 'office')), ...(title ? { session_title: title } : {}) });
+  write(); assert.equal(c.node([PANEL, 'boss', 'claim'], { [AIS.claude.env]: 'chat-boss' }).code, 0);
+  c.chat('codex', 'chat-helper', 'garden', { [AIS.claude.env]: 'chat-boss' });
+  const names = () => { const o = c.see(); return [o.boss.name, o.sessions.find((s) => s.boss).name, o.sessions.find((s) => !s.boss).caller.name]; };
+  assert.deepEqual(names(), ['', 'office', 'BOSS'], 'the name of the folder is not the one of the chat');
+  write('Studio desk'); assert.deepEqual(names(), ['Studio desk', 'Studio desk', 'Studio desk']);
+  write('Everything about the workshops'); assert.equal(names()[0], 'Everything about the workshops', 'a new name shows too');
+});
 for (const [ai, a] of Object.entries(AIS)) test(`the ${a.product} BOSS is told once, in its own chat, that a new project has no design`, (t) => {
   const c = computer(t, ai); c.panel('install', '--yes');
   c.chat(ai, 'chat-boss', 'office'); c.chat(ai, 'chat-one', 'garden');

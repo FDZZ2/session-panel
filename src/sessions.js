@@ -88,21 +88,21 @@ function sessions(now = Date.now(), quiet = false) {
       const look = isBoss ? looks.boss(a.character) : a.character === main && project.root && !caller ? looks.project(a.character, project.root) : looks.base(a.character);
       cards.push({
         id: cardId(a.id, id), name: title || '', project: name, ai: a.name, look, model: modelOf(ev), ...s,
-        ...(isBoss ? { boss: true } : {}), ...(record && record.open ? { open: record.open } : {}), _key: { source: a.id, id, caller, ...(look.kind === 'project' || (isBoss && project.root) ? { root: project.root, project: name } : {}) },
+        ...(isBoss ? { boss: true } : {}), ...(record && record.open ? { open: record.open } : {}), _key: { source: a.id, id, caller, titled: !!title, ...(look.kind === 'project' || (isBoss && project.root) ? { root: project.root, project: name } : {}) },
       });
       if (!title) asked.push({ card: cards[cards.length - 1], id, ts: Math.max(...Object.values(ev).map((e) => e.ts)), other: project.root ? name : project.title ? sanitize(project.title, 60) : `${a.name} chat` });
       if (!order.has(name)) order.set(name, isBoss ? 0 : 1);
       if (isBoss) order.set(name, 0);
     }
     const titleOf = quiet ? () => '' : titles(a.id, asked, now);
-    for (const x of asked) x.card.name = titleOf(x.id) || x.other;
+    for (const x of asked) { const t = titleOf(x.id); x.card.name = t || x.other; x.card._key.titled = !!t; }
   }
   // Who handed over each task. If that chat is no longer shown, at least its AI.
   for (const c of cards) {
     const k = c._key.caller, by = k && get(k.source);
     if (!by) continue;
     const from = cards.find((x) => x._key.source === k.source && x._key.id === k.id);
-    c.caller = { ai: by.name, ...(from ? { id: from.id, name: from.boss ? 'BOSS' : from.name } : {}) };
+    c.caller = { ai: by.name, ...(from ? { id: from.id, name: from.boss ? bossName(from) || 'BOSS' : from.name } : {}) };
   }
   // A fixed place, never by activity: the BOSS's project first, then by project name and by chat; loose chats go last.
   cards.sort((a, b) => order.get(a.project) - order.get(b.project) || !a.project - !b.project || a.project.localeCompare(b.project) || (a.id < b.id ? -1 : 1));
@@ -132,13 +132,16 @@ function noteDesigns({ cards } = sessions(Date.now(), true)) {
 function projects() { const character = mainCharacter(); return sessions().cards.filter((c) => c._key.root).map((c) => ({ root: c._key.root, name: c._key.project, character })); }
 function closed(ev) { return !!ev.exit && Object.entries(ev).every(([k, e]) => k === 'exit' || k === 'seen' || k === 'record' || e.ts <= ev.exit.ts); }
 
+// The title of the chat of the BOSS, which the page writes under its character. Without one it is just the BOSS.
+const bossName = (card) => (card && card._key.titled ? card.name : '');
+
 // What the BOSS is waiting for. It is answered in its own chat, never from the panel. null: nobody is the BOSS, or its chat was deleted.
 function bossInfo({ bossCard, bossRecord, bossGone }) {
   const chief = boss.current();
   if (!chief || bossGone || !get(chief.source)) return null;
   const a = get(chief.source), w = bossCard && bossCard.state === 'waiting' ? bossCard : null;
   return {
-    look: looks.boss(a.character), ai: a.name, wakes: a.wakes, waits: w ? w.step : null,
+    name: bossName(bossCard), look: looks.boss(a.character), ai: a.name, wakes: a.wakes, waits: w ? w.step : null,
     ...(w && (w.question || w.limit || w.error) ? { seen: { id: w.id, ts: w.ts, limit: !!w.limit } } : {}),
     open: (bossRecord && bossRecord.open) || null,
     live: a.records ? !!bossRecord : !!bossCard && bossCard.step !== 'Session closed',

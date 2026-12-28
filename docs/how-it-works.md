@@ -59,6 +59,8 @@ The project of a chat is the folder where it began, and it does not change if th
 
 When a new project has no design, the BOSS is told in its own chat, once for each project, the next time the person writes to it. The hook adds a short note next to that message (`additionalContext`, or `injectSteps` in Antigravity; `src/reminder.js`). It never starts an AI.
 
+The BOSS shows the name of its chat, in the office and next to the box to write to it. While that chat has no title, it says BOSS.
+
 ## When the chat of the BOSS is deleted
 
 Claude Code, Codex and Antigravity keep one file for each chat. When the one of the BOSS is gone, the page says so and shows the message for a new BOSS. The panel only checks that the file exists; it never opens it. A chat that is closed, silent or archived keeps its file, so it is still the BOSS.

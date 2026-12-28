@@ -70,8 +70,9 @@
 [data-style="paper"] .boss-open { font: 500 1rem/1.1 var(--font-display); }
 [data-style="paper"] .boss-open canvas { margin: -10px 0 0; } /* these feet reach the last line of the drawing */
 [data-style="paper"] .boss-open > span:not(.boss-dot) { text-decoration-color: var(--pencil); text-decoration-thickness: 1.5px; }
-[data-style="paper"] .boss-open.is-waiting { background: none; color: inherit; position: relative; isolation: isolate; }
-[data-style="paper"] .boss-open.is-waiting::before { content: ""; position: absolute; inset: auto -2px 0; height: 1.6rem; z-index: -1; background: var(--amber); mask: url("paper-marker.svg") center / 100% 100% no-repeat; }
+[data-style="paper"] .boss-open.is-waiting { background: none; color: inherit; }
+[data-style="paper"] .boss-open.is-waiting > span:not(.boss-dot) { isolation: isolate; }
+[data-style="paper"] .boss-open.is-waiting > span:not(.boss-dot)::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--amber); mask: url("paper-marker.svg") center / 100% 100% no-repeat; }
 [data-style="paper"] .boss-dot { background: var(--pencil); }
 
 /* The chats: groups of cards, apart from each other by space */
@@ -156,6 +157,5 @@
   [data-style="paper"] .desk { padding: 24px 16px 32px; }
   [data-style="paper"] .talk { padding: 12px; }
   [data-style="paper"] .boss-open canvas { width: 72px; height: 72px; margin: -8px -6px 1px; }
-  [data-style="paper"] .boss-open .boss-dot { right: -5px; }
 }
 @media (max-width: 519px) { [data-style="paper"] .tag { padding: 0 7px 1px; font-size: .75rem; } }
